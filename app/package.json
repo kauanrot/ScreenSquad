@@ -1,0 +1,16 @@
+{
+  "name": "screensquad",
+  "version": "0.1.0",
+  "description": "Compartilhar tela, camera e microfone entre amigos",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "segunda": "electron . --perfil=2",
+    "test": "node --test \"testes/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "electron": "^45.7.0"
+  }
+}

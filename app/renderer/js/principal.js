@@ -1,0 +1,296 @@
+// Liga as pecas da interface. Nao guarda regra propria: decisoes, calculos
+// e textos ficam nos modulos com teste (sinalizacao, mesh, midia, grade, avisos).
+
+import { Sinalizacao } from './sinalizacao.js';
+import { Mesh } from './mesh.js';
+import { ligarMicrofone, ligarCamera, capturarTela, somProprioExcluido, desligar } from './midia.js';
+import { abrirSeletor } from './seletor.js';
+import { Grade, escolherVisual } from './grade.js';
+import { textoAviso } from './avisos.js';
+
+const $ = (id) => document.getElementById(id);
+
+const telas = {
+  apelido: $('tela-apelido'),
+  inicio: $('tela-inicio'),
+  sala: $('tela-sala'),
+};
+
+const grade = new Grade($('grade'));
+let sinalizacao = null;
+let mesh = null;
+let meuId = null;
+let codigoSala = null;
+const locais = { microfone: null, camera: null, tela: null, somTela: null };
+let somMarcado = true; // lembra a ultima escolha do "Incluir som do PC"
+// id -> { estado, trilhas: { camera, tela }, sons: { microfone, somTela } }
+const pessoas = new Map();
+let temporizadorAviso = null;
+
+// ---------- telas ----------
+
+function mostrar(nome) {
+  for (const [chave, el] of Object.entries(telas)) el.hidden = chave !== nome;
+}
+
+function avisar(motivo) {
+  const el = $('aviso');
+  el.textContent = textoAviso(motivo);
+  el.hidden = false;
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(() => (el.hidden = true), 5000);
+}
+
+function irParaInicio() {
+  travarInicio(false);
+  $('nome-apelido').textContent = localStorage.getItem('apelido');
+  mostrar('inicio');
+  $('campo-codigo').focus();
+}
+
+// ---------- apelido ----------
+
+$('form-apelido').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const apelido = $('campo-apelido').value.trim();
+  if (!apelido) return avisar('apelido_invalido');
+  localStorage.setItem('apelido', apelido);
+  irParaInicio();
+});
+
+$('botao-trocar-apelido').addEventListener('click', () => {
+  $('campo-apelido').value = localStorage.getItem('apelido') ?? '';
+  mostrar('apelido');
+  $('campo-apelido').focus();
+});
+
+// ---------- entrar / criar ----------
+
+$('botao-criar').addEventListener('click', () => iniciar({ tipo: 'criar' }));
+
+$('form-entrar').addEventListener('submit', (e) => {
+  e.preventDefault();
+  iniciar({ tipo: 'entrar', codigo: $('campo-codigo').value });
+});
+
+function travarInicio(travado) {
+  for (const id of ['botao-criar', 'campo-codigo', 'botao-entrar']) $(id).disabled = travado;
+}
+
+async function iniciar(pedido) {
+  if (sinalizacao) return; // ja conectando
+  travarInicio(true);
+  sinalizacao = new Sinalizacao(window.screensquad.config.servidor);
+  try {
+    await sinalizacao.conectar();
+  } catch {
+    sinalizacao = null;
+    travarInicio(false);
+    return avisar('servidor_fora');
+  }
+
+  mesh = new Mesh(sinalizacao);
+
+  sinalizacao.addEventListener('entrou', (e) => {
+    const { id, codigo, participantes } = e.detail;
+    meuId = id;
+    codigoSala = codigo;
+    $('codigo-sala').textContent = codigo;
+    $('campo-codigo').value = '';
+    adicionarPessoa(id, localStorage.getItem('apelido'), true);
+    for (const p of participantes) {
+      adicionarPessoa(p.id, p.apelido, false);
+      mesh.conectarCom(p.id);
+    }
+    atualizarBotoes();
+    mostrar('sala');
+  });
+
+  sinalizacao.addEventListener('chegou', (e) => adicionarPessoa(e.detail.id, e.detail.apelido, false));
+  sinalizacao.addEventListener('saiu', (e) => {
+    mesh.remover(e.detail.id);
+    removerPessoa(e.detail.id);
+  });
+  sinalizacao.addEventListener('sinal', (e) => mesh.receberSinal(e.detail.de, e.detail.dados));
+  sinalizacao.addEventListener('erro', (e) => {
+    sairDaSala();
+    avisar(e.detail.motivo);
+  });
+  sinalizacao.addEventListener('caiu', () => {
+    sairDaSala();
+    avisar('conexao_caiu');
+  });
+
+  mesh.addEventListener('trilha', (e) => {
+    const { id, slot, track } = e.detail;
+    const pessoa = pessoas.get(id);
+    if (!pessoa) return;
+    if (pessoa.sons[slot]) pessoa.sons[slot].srcObject = new MediaStream([track]);
+    else pessoa.trilhas[slot] = track;
+    atualizarPessoa(id);
+  });
+  mesh.addEventListener('estado', (e) => {
+    const pessoa = pessoas.get(e.detail.id);
+    if (!pessoa) return;
+    pessoa.estado = e.detail.estado;
+    atualizarPessoa(e.detail.id);
+  });
+
+  sinalizacao.enviar({ ...pedido, apelido: localStorage.getItem('apelido') });
+}
+
+// ---------- pessoas ----------
+
+function adicionarPessoa(id, apelido, local) {
+  if (pessoas.has(id)) return;
+  grade.adicionar(id, apelido, local);
+  const sons = {};
+  if (!local) {
+    for (const slot of ['microfone', 'somTela']) {
+      sons[slot] = document.createElement('audio');
+      sons[slot].autoplay = true;
+      $('sons').append(sons[slot]);
+    }
+  }
+  pessoas.set(id, { estado: {}, trilhas: {}, sons, local });
+  atualizarPessoa(id);
+}
+
+function atualizarPessoa(id) {
+  const pessoa = pessoas.get(id);
+  if (!pessoa) return;
+  const estado = pessoa.local ? mesh.estado : pessoa.estado;
+  const trilhas = pessoa.local ? locais : pessoa.trilhas;
+  grade.mostrarVideo(id, escolherVisual(estado, trilhas));
+  grade.mostrarMicDesligado(id, !estado.microfone);
+}
+
+function removerPessoa(id) {
+  const pessoa = pessoas.get(id);
+  if (!pessoa) return;
+  grade.remover(id);
+  for (const som of Object.values(pessoa.sons)) som.remove();
+  pessoas.delete(id);
+}
+
+// ---------- controles ----------
+
+// Liga ou desliga microfone/camera: pega a trilha, troca no mesh, avisa os outros.
+async function alternar(slot, ligar, motivoErro) {
+  if (locais[slot]) {
+    await mesh.trocarTrilha(slot, null);
+    desligar(locais[slot]);
+    locais[slot] = null;
+  } else {
+    try {
+      locais[slot] = await ligar();
+    } catch {
+      return avisar(motivoErro);
+    }
+    await mesh.trocarTrilha(slot, locais[slot]);
+  }
+  mesh.definirEstado({ [slot]: !!locais[slot] });
+  atualizarPessoa(meuId);
+  atualizarBotoes();
+}
+
+$('botao-microfone').addEventListener('click', () => alternar('microfone', ligarMicrofone, 'sem_microfone'));
+$('botao-camera').addEventListener('click', () => alternar('camera', ligarCamera, 'sem_camera'));
+
+// Tela: escolhe no seletor proprio, captura e manda video + som do PC.
+async function ligarTela() {
+  let escolha;
+  try {
+    escolha = await abrirSeletor(window.screensquad.listarFontes(), somMarcado);
+  } catch {
+    return avisar('sem_tela');
+  }
+  if (!escolha) return;
+  somMarcado = escolha.comSom;
+  let captura;
+  try {
+    captura = await capturarTela(escolha.id, escolha.comSom);
+  } catch {
+    return avisar('sem_tela');
+  }
+  if (!mesh) {
+    // saiu da sala enquanto escolhia
+    desligar(captura.video);
+    desligar(captura.audio);
+    return;
+  }
+  if (captura.audio) console.info('som do proprio app excluido:', somProprioExcluido(captura.audio));
+  locais.tela = captura.video;
+  locais.somTela = captura.audio;
+  // janela compartilhada fechou ou "Parar compartilhamento" do Windows
+  captura.video.addEventListener('ended', () => {
+    if (locais.tela === captura.video) desligarTela();
+  });
+  await mesh.trocarTrilha('tela', locais.tela);
+  await mesh.trocarTrilha('somTela', locais.somTela);
+  mesh.definirEstado({ tela: true });
+  atualizarPessoa(meuId);
+  atualizarBotoes();
+}
+
+async function desligarTela() {
+  const { tela, somTela } = locais;
+  locais.tela = null;
+  locais.somTela = null;
+  if (mesh) {
+    await mesh.trocarTrilha('tela', null);
+    await mesh.trocarTrilha('somTela', null);
+    mesh.definirEstado({ tela: false });
+    atualizarPessoa(meuId);
+  }
+  desligar(tela);
+  desligar(somTela);
+  atualizarBotoes();
+}
+
+// enquanto o seletor/captura esta em andamento, ignora cliques repetidos
+let telaOcupada = false;
+$('botao-tela').addEventListener('click', async () => {
+  if (telaOcupada) return;
+  telaOcupada = true;
+  try {
+    await (locais.tela ? desligarTela() : ligarTela());
+  } finally {
+    telaOcupada = false;
+  }
+});
+
+$('botao-copiar').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(codigoSala);
+  $('botao-copiar').textContent = 'Copiado';
+  setTimeout(() => ($('botao-copiar').textContent = 'Copiar'), 1500);
+});
+
+$('botao-sair').addEventListener('click', () => sairDaSala());
+
+function atualizarBotoes() {
+  $('botao-microfone').setAttribute('aria-pressed', String(!!locais.microfone));
+  $('botao-camera').setAttribute('aria-pressed', String(!!locais.camera));
+  $('botao-tela').setAttribute('aria-pressed', String(!!locais.tela));
+}
+
+function sairDaSala() {
+  mesh?.fecharTudo();
+  sinalizacao?.fechar();
+  mesh = null;
+  sinalizacao = null;
+  for (const slot of Object.keys(locais)) {
+    desligar(locais[slot]);
+    locais[slot] = null;
+  }
+  for (const id of [...pessoas.keys()]) removerPessoa(id);
+  meuId = null;
+  codigoSala = null;
+  atualizarBotoes();
+  irParaInicio();
+}
+
+// ---------- comeco ----------
+
+if (localStorage.getItem('apelido')) irParaInicio();
+else mostrar('apelido');

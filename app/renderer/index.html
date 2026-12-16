@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; media-src 'self' blob: mediastream:">
+  <title>ScreenSquad</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <div id="aviso" class="aviso" hidden></div>
+
+  <section id="tela-apelido" class="tela centro" hidden>
+    <h1>ScreenSquad</h1>
+    <form id="form-apelido" class="cartao">
+      <label for="campo-apelido">Como seus amigos vao te ver?</label>
+      <input id="campo-apelido" maxlength="20" placeholder="Seu apelido" autocomplete="off" required>
+      <button type="submit" class="primario">Continuar</button>
+    </form>
+  </section>
+
+  <section id="tela-inicio" class="tela centro" hidden>
+    <h1>ScreenSquad</h1>
+    <p class="saudacao">Ola, <strong id="nome-apelido"></strong> · <button id="botao-trocar-apelido" class="link">trocar apelido</button></p>
+    <div class="cartao">
+      <button id="botao-criar" class="primario">Criar sessao</button>
+      <div class="separador">ou</div>
+      <form id="form-entrar" class="linha">
+        <input id="campo-codigo" maxlength="9" placeholder="Codigo (ex.: K7P-2QX)" autocomplete="off" required>
+        <button id="botao-entrar" type="submit">Entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="tela-sala" class="tela sala" hidden>
+    <header class="topo">
+      <span class="rotulo">Sala</span>
+      <span id="codigo-sala" class="codigo"></span>
+      <button id="botao-copiar" class="pequeno">Copiar</button>
+    </header>
+    <main id="grade" class="grade"></main>
+    <div id="sons" hidden></div>
+    <nav class="barra">
+      <button id="botao-microfone" class="controle" aria-pressed="false">Microfone</button>
+      <button id="botao-camera" class="controle" aria-pressed="false">Camera</button>
+      <button id="botao-tela" class="controle" aria-pressed="false">Tela</button>
+      <button id="botao-sair" class="controle perigo">Sair</button>
+    </nav>
+  </section>
+
+  <script type="module" src="js/principal.js"></script>
+</body>
+</html>

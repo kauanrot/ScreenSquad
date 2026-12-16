@@ -1,0 +1,16 @@
+// Texto mostrado na tela para cada motivo de aviso.
+
+const TEXTOS = {
+  codigo_invalido: 'Codigo nao encontrado. Confira e tente de novo.',
+  sala_cheia: 'Sala cheia (maximo de 5 pessoas).',
+  apelido_invalido: 'Digite um apelido.',
+  servidor_fora: 'Nao foi possivel falar com o servidor.',
+  conexao_caiu: 'A conexao com o servidor caiu.',
+  sem_microfone: 'Nao foi possivel usar o microfone.',
+  sem_camera: 'Nao foi possivel usar a camera.',
+  sem_tela: 'Nao foi possivel compartilhar a tela.',
+};
+
+export function textoAviso(motivo) {
+  return TEXTOS[motivo] ?? 'Algo deu errado. Tente de novo.';
+}

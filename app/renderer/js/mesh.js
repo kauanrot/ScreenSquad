@@ -1,0 +1,164 @@
+// Uma conexao WebRTC direta com cada outra pessoa da sala (mesh).
+//
+// Cada conexao nasce com 4 canais fixos, na ordem de SLOTS. Ligar ou
+// desligar microfone, camera ou tela e so trocar a trilha do canal
+// (replaceTrack): nunca precisa renegociar a conexao.
+//
+// Quem acabou de chegar oferece (conectarCom); quem ja estava responde
+// (receberSinal). Assim os dois lados nunca oferecem ao mesmo tempo.
+
+export const SLOTS = ['microfone', 'camera', 'tela', 'somTela'];
+const TIPOS = ['audio', 'video', 'video', 'audio'];
+const CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const FPS_TELA = 30;
+const CODEC_PREFERIDO = 'video/H264';
+
+// H264 primeiro: no Windows ele costuma ser codificado pela placa de video
+// (NVIDIA/AMD/Intel), sem pesar a CPU do jogo. VP8/VP9 ficam como reserva.
+export function ordenarCodecs(codecs) {
+  const preferidos = codecs.filter((c) => c.mimeType === CODEC_PREFERIDO);
+  return [...preferidos, ...codecs.filter((c) => c.mimeType !== CODEC_PREFERIDO)];
+}
+
+const codecsDoNavegador = (kind) => globalThis.RTCRtpReceiver?.getCapabilities?.(kind)?.codecs ?? [];
+
+export class Mesh extends EventTarget {
+  constructor(sinalizacao, criarConexao = (cfg) => new RTCPeerConnection(cfg), obterCodecs = codecsDoNavegador) {
+    super();
+    this.sinalizacao = sinalizacao;
+    this.criarConexao = criarConexao;
+    this.obterCodecs = obterCodecs;
+    this.pares = new Map(); // id -> { pc, fila }
+    this.trilhasLocais = { microfone: null, camera: null, tela: null, somTela: null };
+    this.estado = { microfone: false, camera: false, tela: false };
+  }
+
+  async conectarCom(id) {
+    const par = this._criarPar(id);
+    for (const tipo of TIPOS) par.pc.addTransceiver(tipo, { direction: 'sendrecv' });
+    this._preferirCodecs(par);
+    await this._aplicarTodas(par);
+    await par.pc.setLocalDescription(await par.pc.createOffer());
+    this._sinal(id, { descricao: par.pc.localDescription });
+  }
+
+  async receberSinal(de, dados) {
+    if (!dados || typeof dados !== 'object') return;
+
+    if (dados.estado) {
+      this.dispatchEvent(new CustomEvent('estado', { detail: { id: de, estado: dados.estado } }));
+      return;
+    }
+
+    if (dados.descricao) {
+      let par = this.pares.get(de);
+      if (!par) {
+        if (dados.descricao.type !== 'offer') return;
+        par = this._criarPar(de);
+      }
+      await par.pc.setRemoteDescription(dados.descricao);
+      if (dados.descricao.type === 'offer') {
+        for (const t of par.pc.getTransceivers()) t.direction = 'sendrecv';
+        this._preferirCodecs(par);
+        await this._aplicarTodas(par);
+        await par.pc.setLocalDescription(await par.pc.createAnswer());
+        this._sinal(de, { descricao: par.pc.localDescription });
+      }
+      for (const c of par.fila.splice(0)) await par.pc.addIceCandidate(c);
+      return;
+    }
+
+    if (dados.candidato) {
+      const par = this.pares.get(de);
+      if (!par) return;
+      if (par.pc.remoteDescription) await par.pc.addIceCandidate(dados.candidato);
+      else par.fila.push(dados.candidato);
+    }
+  }
+
+  remover(id) {
+    const par = this.pares.get(id);
+    if (!par) return;
+    par.pc.close();
+    this.pares.delete(id);
+    this.dispatchEvent(new CustomEvent('removido', { detail: { id } }));
+  }
+
+  async trocarTrilha(slot, track) {
+    this.trilhasLocais[slot] = track;
+    await Promise.all([...this.pares.values()].map((par) => this._aplicar(par, slot)));
+  }
+
+  definirEstado(estado) {
+    this.estado = { ...this.estado, ...estado };
+    for (const id of this.pares.keys()) this._sinal(id, { estado: this.estado });
+  }
+
+  fecharTudo() {
+    for (const par of this.pares.values()) par.pc.close();
+    this.pares.clear();
+  }
+
+  // --- interno ---
+
+  _criarPar(id) {
+    const pc = this.criarConexao(CONFIG);
+    const par = { pc, fila: [] };
+    this.pares.set(id, par);
+
+    pc.addEventListener('icecandidate', (e) => {
+      if (e.candidate) this._sinal(id, { candidato: e.candidate });
+    });
+
+    pc.addEventListener('track', (e) => {
+      const slot = SLOTS[pc.getTransceivers().indexOf(e.transceiver)];
+      if (!slot) return;
+      this.dispatchEvent(new CustomEvent('trilha', { detail: { id, slot, track: e.track } }));
+    });
+
+    pc.addEventListener('connectionstatechange', () => {
+      // resolve quem entra atrasado: ja ve o que esta ligado
+      if (pc.connectionState === 'connected') this._sinal(id, { estado: this.estado });
+    });
+
+    return par;
+  }
+
+  _preferirCodecs(par) {
+    const codecs = ordenarCodecs(this.obterCodecs('video'));
+    if (codecs.length === 0) return;
+    par.pc.getTransceivers().forEach((t, i) => {
+      if (TIPOS[i] !== 'video') return;
+      try {
+        t.setCodecPreferences?.(codecs);
+      } catch {
+        // navegador recusou: segue com a ordem padrao
+      }
+    });
+  }
+
+  async _aplicarTodas(par) {
+    for (const slot of SLOTS) await this._aplicar(par, slot);
+  }
+
+  async _aplicar(par, slot) {
+    const t = par.pc.getTransceivers()[SLOTS.indexOf(slot)];
+    if (!t) return;
+    const track = this.trilhasLocais[slot];
+    await t.sender.replaceTrack(track);
+    if (slot === 'tela' && track) {
+      try {
+        const p = t.sender.getParameters();
+        if (!p.encodings?.length) p.encodings = [{}];
+        p.encodings[0].maxFramerate = FPS_TELA;
+        await t.sender.setParameters(p);
+      } catch {
+        // antes da negociacao terminar o navegador pode recusar; a trilha ja foi trocada
+      }
+    }
+  }
+
+  _sinal(para, dados) {
+    this.sinalizacao.enviar({ tipo: 'sinal', para, dados });
+  }
+}

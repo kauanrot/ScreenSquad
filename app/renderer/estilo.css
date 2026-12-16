@@ -327,3 +327,19 @@ button:disabled, input:disabled { opacity: 0.5; cursor: default; }
 .linha-atalho.definindo .tecla-atalho { border-color: var(--destaque); color: var(--destaque); }
 .linha-tela-atalho { justify-content: space-between; color: var(--texto-2); }
 .tela-atalho { padding: 4px 8px; background: var(--superficie-2); color: var(--texto); border: 1px solid var(--borda); border-radius: 6px; }
+
+/* faixa da versao nova, embaixo do cartao da tela inicial */
+.atualizacao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--ligado);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto-2);
+}
+.atualizacao[hidden] {
+  display: none;
+}

@@ -12,4 +12,8 @@ contextBridge.exposeInMainWorld('screensquad', {
   listarTelas: () => ipcRenderer.invoke('listar-telas'),
   definirAtalhos: (atalhos) => ipcRenderer.send('definir-atalhos', atalhos),
   aoAtalho: (funcao) => ipcRenderer.on('atalho', (e, nome, apertado) => funcao(nome, apertado)),
+  // versao nova ja baixada: pergunta ao abrir e recebe o aviso quando ficar pronta
+  versaoPronta: () => ipcRenderer.invoke('versao-pronta'),
+  aoAtualizacaoPronta: (funcao) => ipcRenderer.on('atualizacao-pronta', (e, versao) => funcao(versao)),
+  instalarAtualizacao: () => ipcRenderer.send('instalar-atualizacao'),
 });

@@ -115,6 +115,7 @@ classDiagram
   class avisos {
     <<avisos.js>>
     +textoAviso(motivo) str
+    +textoAtualizacao(versao) str
   }
   class servidor {
     <<servidor.js>>
@@ -243,6 +244,8 @@ classDiagram
     +listarTelas()
     +definirAtalhos(atalhosOuNull)
     +aoAtalho(funcao)
+    +versaoPronta() / aoAtualizacaoPronta(funcao)
+    +instalarAtualizacao()
   }
   class main {
     <<main.js>>
@@ -250,6 +253,7 @@ classDiagram
     IPC escolher-fonte
     IPC compartilhando-tela
     IPC listar-telas / definir-atalhos
+    IPC versao-pronta / instalar-atualizacao
     envia atalho(nome, apertado)
   }
   class teclado {
@@ -265,6 +269,12 @@ classDiagram
     +criarPrioridadeGpu(listarPids, definir, temporizador) obj
     ligar / desligar / conferir a cada 5 s
     +criarDefinidorWindows(plataforma, carregar) definir
+  }
+  class atualizacao {
+    <<atualizacao.js>>
+    +INTERVALO_BUSCA 6 h
+    +criarAtualizador(updater, empacotado, aoPronta, temporizador) obj
+    iniciar / instalar / versaoPronta
   }
   class endereco {
     <<endereco.js>>
@@ -309,6 +319,7 @@ classDiagram
   main --> endereco
   main --> prioridade
   main --> teclado
+  main --> atualizacao
   preload ..> endereco
 ```
 
@@ -374,7 +385,7 @@ sequenceDiagram
 | wrangler | `npm run dev` (local, porta 8787) e `npm run deploy` | `server/wrangler.jsonc` |
 | `node --test` | Testa salas, limite, TURN e o protocolo com conexoes falsas | `server/testes/` |
 
-### App — processo principal (`main.js`, `fontes.js`, `prioridade.js`)
+### App — processo principal (`main.js`, `fontes.js`, `prioridade.js`, `teclado.js`, `atualizacao.js`)
 
 | API do Electron | Para que |
 |---|---|
@@ -389,13 +400,15 @@ sequenceDiagram
 | `ipcMain.on('compartilhando-tela')` | Liga a prioridade na placa de video enquanto compartilha, desliga ao parar |
 | `app.getAppMetrics` | Pids de todos os processos do app (o Chromium abre novos; conferido a cada 5 s) |
 | `D3DKMTSetProcessSchedulingPriorityClass` (gdi32, via `koffi`) | Sobe a classe de agendamento da GPU para maxima (ou alta, se o Windows recusar), como o OBS: com um jogo enchendo a placa a captura caia para menos de 10 fps; volta a normal ao parar (`prioridade.js`) |
+| `electron-updater` (`autoUpdater`) | So no app instalado: procura versao nova no GitHub Releases ao abrir e a cada 6 h, baixa em segundo plano, instala ao fechar; `quitAndInstall` quando a pessoa clica em "Reiniciar e atualizar" (`atualizacao.js`) |
+| `ipcMain.handle('versao-pronta')` + `webContents.send('atualizacao-pronta')` | A interface pergunta ao abrir se ja ha versao baixada e e avisada quando ficar pronta |
 | `app.isPackaged` + `webPreferences.additionalArguments` | Decide o servidor (instalado: nuvem; `npm start`: local) e passa para a interface |
 
 ### App — ponte (`preload.js`)
 
 | API | Para que |
 |---|---|
-| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`, `listarTelas`, `definirAtalhos`, `aoAtalho`; a interface nao acessa o Node |
+| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`, `listarTelas`, `definirAtalhos`, `aoAtalho`, `versaoPronta`, `aoAtualizacaoPronta`, `instalarAtualizacao`; a interface nao acessa o Node |
 | `ipcRenderer.invoke` / `send` / `on` | Leva os pedidos ao processo principal e traz os atalhos |
 | `process.argv` | Le o servidor escolhido pelo `main.js` |
 
@@ -431,6 +444,7 @@ sequenceDiagram
 |---|---|
 | Cloudflare Workers + Durable Objects (plano gratis) | Hospeda o servidor de sinalizacao, sempre no ar; publica com `npm run deploy` em `server/` |
 | STUN da Cloudflare e do Google | Cada PC descobre o proprio endereco publico para a conexao direta; nao ve video nem audio |
+| GitHub Releases | Guarda os instaladores; o app instalado le o `latest.yml` da ultima versao para saber se ha uma nova |
 | TURN da Cloudflare | Repassa a midia so dos pares que nao conseguem conexao direta; cota gratis de 1.000 GB/mes |
 
 ## Mensagens (WebSocket `/ws`)

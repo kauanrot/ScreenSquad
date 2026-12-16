@@ -8,7 +8,7 @@ import { abrirSeletor } from './seletor.js';
 import { Grade, escolherVisual, textoSelo } from './grade.js';
 import { obterQualidade } from './qualidade.js';
 import { ocultarAposInatividade } from './inatividade.js';
-import { textoAviso } from './avisos.js';
+import { textoAviso, textoAtualizacao } from './avisos.js';
 import { conectarComEspera } from './servidor.js';
 import { lerAtalhos, acaoDoAtalho, escolherTela, criarToc, microfoneAberto } from './atalhos.js';
 import { abrirPainelAtalhos } from './painel-atalhos.js';
@@ -543,6 +543,19 @@ function sairDaSala() {
   atualizarBotoes();
   irParaInicio();
 }
+
+// ---------- versao nova ----------
+
+// O app instalado baixa a versao nova sozinho e instala ao fechar; a faixa na
+// tela inicial deixa reiniciar na hora. Na sala nao aparece (nao atrapalha o jogo).
+function mostrarAtualizacao(versao) {
+  if (!versao) return;
+  $('texto-atualizacao').textContent = textoAtualizacao(versao);
+  $('atualizacao').hidden = false;
+}
+$('botao-atualizar').addEventListener('click', () => window.screensquad.instalarAtualizacao());
+window.screensquad.aoAtualizacaoPronta(mostrarAtualizacao);
+window.screensquad.versaoPronta().then(mostrarAtualizacao);
 
 // ---------- comeco ----------
 

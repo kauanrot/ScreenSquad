@@ -18,3 +18,8 @@ const TEXTOS = {
 export function textoAviso(motivo) {
   return TEXTOS[motivo] ?? 'Algo deu errado. Tente de novo.';
 }
+
+// Faixa da tela inicial quando o app ja baixou uma versao nova
+export function textoAtualizacao(versao) {
+  return `Versao ${versao} pronta.`;
+}

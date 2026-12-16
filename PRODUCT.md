@@ -31,6 +31,6 @@ Se uma ideia puxar o projeto nessa direcao, ela fica de fora.
     - **Atalho global para mutar / push-to-talk:** funciona com o jogo na frente, sem trocar de janela.
     - **Volume por pessoa (voz)** (feito): no mesmo controle do volume da tela.
     - **Destaque de quem fala** (feito: borda verde no quadro, `app/renderer/js/fala.js`): borda acesa no quadro de quem esta falando.
-    - **Atualizacao automatica pelo GitHub Releases:** ninguem precisa baixar o instalador de novo a cada versao.
+    - **Atualizacao automatica pelo GitHub Releases** (feito: `app/atualizacao.js`, com `electron-updater`; vale a partir da 0.4): ninguem precisa baixar o instalador de novo a cada versao.
     - **Reconexao automatica** (feito: `app/renderer/js/reconexao.js`; o servidor tira a conexao antiga e recria a sala se ela sumiu num reinicio): se a internet piscar, volta para a mesma sala sozinho.
 - **Depois** — icone na bandeja; resolver o eco do som do PC no Windows 10; TURN (a Cloudflare pede cartao cadastrado).

@@ -9,7 +9,7 @@
     "segunda": "electron . --perfil=2",
     "nuvem": "electron . --nuvem",
     "test": "node --test \"testes/*.test.mjs\"",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
@@ -26,6 +26,7 @@
       "endereco.js",
       "prioridade.js",
       "teclado.js",
+      "atualizacao.js",
       "config.json",
       "renderer/**"
     ],
@@ -41,9 +42,17 @@
     },
     "nsis": {
       "artifactName": "ScreenSquad-Setup-${version}.${ext}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kauanrot",
+        "repo": "ScreenSquad"
+      }
+    ]
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "koffi": "^3.5.0"
   }
 }

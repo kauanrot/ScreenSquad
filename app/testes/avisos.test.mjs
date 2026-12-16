@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { textoAviso } from '../renderer/js/avisos.js';
+import { textoAviso, textoAtualizacao } from '../renderer/js/avisos.js';
 
 test('cada motivo tem o texto certo', () => {
   assert.equal(textoAviso('codigo_invalido'), 'Codigo nao encontrado. Confira e tente de novo.');
@@ -20,4 +20,8 @@ test('cada motivo tem o texto certo', () => {
 test('motivo desconhecido tem texto generico', () => {
   assert.equal(textoAviso('qualquer_coisa'), 'Algo deu errado. Tente de novo.');
   assert.equal(textoAviso(undefined), 'Algo deu errado. Tente de novo.');
+});
+
+test('texto da versao nova pronta para instalar', () => {
+  assert.equal(textoAtualizacao('0.4.1'), 'Versao 0.4.1 pronta.');
 });

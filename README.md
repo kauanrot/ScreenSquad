@@ -17,6 +17,7 @@ Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica 
 - **Microfone** e **Camera** comecam desligados.
 - **Tela** abre o seletor de telas e janelas. Em **Qualidade**, escolha 720p ou 1080p, 30 ou 60 fps, antes de clicar na tela ou janela; embaixo aparece quanto de upload ela gasta por amigo assistindo. O app lembra a ultima escolha. A caixa **Incluir som do PC** manda o som do computador junto; no Windows 11 o som do proprio ScreenSquad (a voz dos amigos) fica de fora, entao ninguem ouve eco da propria voz.
 - **Volume de cada amigo:** passe o mouse no quadro dele e clique no botao de volume (ao lado do de tela cheia). **Voz** e **Som da tela** vao de 0 a 100% e mudam so para voce. O volume fica salvo pelo apelido e vale de novo na proxima sala.
+- **Versao nova** baixa sozinha; ela entra quando voce fecha o app, ou na hora pelo botao **Reiniciar e atualizar** na tela inicial.
 - **Quem esta falando** fica com a borda do quadro acesa em verde, inclusive voce.
 - **Se a internet piscar**, o app avisa "Voltando para a sala..." e entra de novo sozinho na mesma sala, com microfone, camera e tela como estavam. Os amigos veem voce sair e voltar em segundos. Se nao der para voltar em 2 minutos, ele volta para o inicio.
 - **Atalhos** (no topo da sala): mutar o microfone, apertar para falar e compartilhar a tela, funcionando com o jogo na frente. Nenhum vem pronto: clique em **Definir** e aperte a tecla, a combinacao (ex.: Ctrl + Shift + M) ou o botao lateral do mouse. O atalho de tela liga e desliga sempre a mesma tela (escolha em **Tela que o atalho compartilha**), com a ultima qualidade e a ultima escolha de som. Com **apertar para falar**, o microfone so abre enquanto a tecla esta apertada. Um "toc" curto avisa quando o mutar ou a tela mudam pelo atalho; so voce ouve.
@@ -89,6 +90,19 @@ npm run dist
 ```
 
 Sai em `app/dist/ScreenSquad-Setup-<versao>.exe`. A versao vem do `package.json`.
+
+### Lancar uma versao (com atualizacao automatica)
+
+O app instalado procura versao nova no GitHub Releases ao abrir e a cada 6 horas, baixa sozinho e instala quando fecha (ou na hora, pelo botao **Reiniciar e atualizar** da tela inicial). Para isso cada versao precisa subir com tres arquivos de `app/dist/`:
+
+1. Aumente `version` em `app/package.json` (ex.: `0.4.0` para `0.4.1`) e rode `npm run dist`.
+2. Crie a versao no GitHub com o instalador, o `.blockmap` e o `latest.yml`:
+
+```powershell
+gh release create v0.4.1 app/dist/ScreenSquad-Setup-0.4.1.exe app/dist/ScreenSquad-Setup-0.4.1.exe.blockmap app/dist/latest.yml --title "ScreenSquad v0.4.1"
+```
+
+Sem o `latest.yml` o app nao percebe a versao nova. Quem tem a 0.3 ou anterior precisa instalar a 0.4 uma vez na mao; dali em diante atualiza sozinho.
 
 ### Servidor na nuvem (Cloudflare)
 

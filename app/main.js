@@ -8,6 +8,7 @@ const { mapearFontes, criarHandlerTela } = require('./fontes.js');
 const { escolherServidor, lerOpcao } = require('./endereco.js');
 const { criarPrioridadeGpu, criarDefinidorWindows } = require('./prioridade.js');
 const { criarLeitorTeclado, criarTeclaWindows } = require('./teclado.js');
+const { criarAtualizador } = require('./atualizacao.js');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const servidor = escolherServidor({ empacotado: app.isPackaged, argumentos: process.argv, config });
@@ -67,6 +68,13 @@ const prioridadeGpu = criarPrioridadeGpu({
   definir: criarDefinidorWindows(),
 });
 
+// Versao nova: baixa sozinha do GitHub Releases e instala ao fechar o app.
+const atualizador = criarAtualizador({
+  updater: app.isPackaged ? require('electron-updater').autoUpdater : null,
+  empacotado: app.isPackaged,
+  aoPronta: (versao) => janelaPrincipal?.webContents.send('atualizacao-pronta', versao),
+});
+
 app.whenReady().then(() => {
   ipcMain.handle('listar-fontes', async () => {
     const fontes = await desktopCapturer.getSources({
@@ -84,7 +92,10 @@ app.whenReady().then(() => {
   });
   ipcMain.on('definir-atalhos', (e, atalhos) => leitorTeclado.definir(atalhos));
   ipcMain.on('compartilhando-tela', (e, ligado) => (ligado ? prioridadeGpu.ligar() : prioridadeGpu.desligar()));
+  ipcMain.handle('versao-pronta', () => atualizador.versaoPronta());
+  ipcMain.on('instalar-atualizacao', () => atualizador.instalar());
   session.defaultSession.setDisplayMediaRequestHandler(handlerTela.aoPedirTela);
   janelaPrincipal = criarJanela();
+  atualizador.iniciar();
 });
 app.on('window-all-closed', () => app.quit());

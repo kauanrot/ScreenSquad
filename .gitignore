@@ -8,3 +8,5 @@ __pycache__/
 .superpowers/
 .wrangler/
 .dev.vars
+app/nativo/som-programa.exe
+app/nativo/*.obj

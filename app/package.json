@@ -9,7 +9,9 @@
     "segunda": "electron . --perfil=2",
     "nuvem": "electron . --nuvem",
     "test": "node --test \"testes/*.test.mjs\"",
-    "dist": "electron-builder --win nsis --publish never"
+    "dist": "electron-builder --win nsis --publish never",
+    "nativo": "node nativo/compilar.mjs",
+    "predist": "npm run nativo"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
@@ -27,6 +29,7 @@
       "prioridade.js",
       "teclado.js",
       "atualizacao.js",
+      "som-programa.js",
       "config.json",
       "renderer/**"
     ],
@@ -48,6 +51,12 @@
         "provider": "github",
         "owner": "kauanrot",
         "repo": "ScreenSquad"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "nativo/som-programa.exe",
+        "to": "som-programa.exe"
       }
     ]
   },

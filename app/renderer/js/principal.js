@@ -15,6 +15,7 @@ import { abrirPainelAtalhos } from './painel-atalhos.js';
 import { SOM_DO_VOLUME, lerVolumes, volumeDe, mudarVolume } from './volume.js';
 import { criarDetectorFala, criarMedidorNivel } from './fala.js';
 import { LIMITE_VOLTA_MS, pedidoDeVolta, estadoDasTrilhas } from './reconexao.js';
+import { modoDoSom, criarSomDoPrograma } from './som-programa.js';
 
 const $ = (id) => document.getElementById(id);
 const { servidor, soTurn } = window.screensquad;
@@ -38,7 +39,9 @@ let codigoSala = null;
 let minhaChave = null; // o servidor da ao entrar; prova quem eu era se a conexao cair
 let reconectando = false;
 const locais = { microfone: null, camera: null, tela: null, somTela: null };
-let somMarcado = true; // lembra a ultima escolha do "Incluir som do PC"
+let somMarcado = true; // lembra a ultima escolha do "Incluir som"
+// janela com som no Windows 11: so o som do programa dela
+const somDoPrograma = criarSomDoPrograma({ ponte: window.screensquad });
 // id -> { estado, trilhas: { camera, tela }, sons: { microfone, somTela } }
 const pessoas = new Map();
 let temporizadorAviso = null;
@@ -285,7 +288,12 @@ $('botao-camera').addEventListener('click', () => alternar('camera', ligarCamera
 async function ligarTela() {
   let escolha;
   try {
-    escolha = await abrirSeletor(window.screensquad.listarFontes(), somMarcado, localStorage.getItem('qualidade'));
+    escolha = await abrirSeletor(
+      window.screensquad.listarFontes(),
+      somMarcado,
+      localStorage.getItem('qualidade'),
+      window.screensquad.somDoPrograma,
+    );
   } catch {
     return avisar('sem_tela');
   }
@@ -300,14 +308,22 @@ async function compartilhar(escolha) {
   localStorage.setItem('qualidade', qualidade);
   let captura;
   try {
-    captura = await capturarTela(escolha.id, escolha.comSom, qualidade);
+    const modo = modoDoSom(escolha, window.screensquad.somDoPrograma);
+    captura = await capturarTela(escolha.id, modo === 'pc', qualidade);
+    if (modo === 'programa') {
+      captura.audio = await somDoPrograma.ligar(escolha.id);
+      if (!captura.audio) avisar('sem_som_programa');
+    }
   } catch {
+    desligar(captura?.video);
+    somDoPrograma.desligar();
     return avisar('sem_tela');
   }
   if (!mesh) {
     // saiu da sala enquanto escolhia
     desligar(captura.video);
     desligar(captura.audio);
+    somDoPrograma.desligar();
     return;
   }
   if (captura.audio) console.info('som do proprio app excluido:', somProprioExcluido(captura.audio));
@@ -339,6 +355,7 @@ async function desligarTela() {
   }
   desligar(tela);
   desligar(somTela);
+  somDoPrograma.desligar();
   atualizarBotoes();
 }
 
@@ -537,6 +554,7 @@ function sairDaSala() {
     desligar(locais[slot]);
     locais[slot] = null;
   }
+  somDoPrograma.desligar();
   for (const id of [...pessoas.keys()]) removerPessoa(id);
   meuId = null;
   codigoSala = null;

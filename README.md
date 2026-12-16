@@ -15,7 +15,7 @@ Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica 
 ## Como usar
 
 - **Microfone** e **Camera** comecam desligados.
-- **Tela** abre o seletor de telas e janelas. Em **Qualidade**, escolha 720p ou 1080p, 30 ou 60 fps, antes de clicar na tela ou janela; embaixo aparece quanto de upload ela gasta por amigo assistindo. O app lembra a ultima escolha. A caixa **Incluir som do PC** manda o som do computador junto; no Windows 11 o som do proprio ScreenSquad (a voz dos amigos) fica de fora, entao ninguem ouve eco da propria voz.
+- **Tela** abre o seletor de telas e janelas. Em **Qualidade**, escolha 720p ou 1080p, 30 ou 60 fps, antes de clicar na tela ou janela; embaixo aparece quanto de upload ela gasta por amigo assistindo. O app lembra a ultima escolha. A caixa **Incluir som** manda o som junto. No Windows 11, ao escolher uma **janela** (um jogo, o navegador), vai so o som daquele programa: sem a voz do Discord, sem notificacoes. Na **tela inteira** (ou no Windows 10) vai o som do PC; no Windows 11 o som do proprio ScreenSquad (a voz dos amigos) fica de fora, entao ninguem ouve eco da propria voz.
 - **Volume de cada amigo:** passe o mouse no quadro dele e clique no botao de volume (ao lado do de tela cheia). **Voz** e **Som da tela** vao de 0 a 100% e mudam so para voce. O volume fica salvo pelo apelido e vale de novo na proxima sala.
 - **Versao nova** baixa sozinha; ela entra quando voce fecha o app, ou na hora pelo botao **Reiniciar e atualizar** na tela inicial.
 - **Quem esta falando** fica com a borda do quadro acesa em verde, inclusive voce.
@@ -34,6 +34,7 @@ Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica 
 
 - Windows 10 ou 11
 - Node.js 22 ou mais novo
+- Para o som so do programa: Ferramentas de Build do Visual Studio com C++ (compila o `app/nativo/som-programa.exe` com `npm run nativo` em `app/`; o `npm run dist` ja compila sozinho). Sem ele o app funciona, so que a janela vai com o som do PC.
 
 ### Rodar o servidor no seu PC
 

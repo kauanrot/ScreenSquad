@@ -9,11 +9,23 @@ const { escolherServidor, lerOpcao } = require('./endereco.js');
 const { criarPrioridadeGpu, criarDefinidorWindows } = require('./prioridade.js');
 const { criarLeitorTeclado, criarTeclaWindows } = require('./teclado.js');
 const { criarAtualizador } = require('./atualizacao.js');
+const { spawn } = require('node:child_process');
+const os = require('node:os');
+const { suportaSomDoPrograma, hwndDaFonte, criarPidDeJanelaWindows, criarCapturaSom } = require('./som-programa.js');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const servidor = escolherServidor({ empacotado: app.isPackaged, argumentos: process.argv, config });
 // --so-turn: forca a conexao pelo TURN (para testar o TURN no mesmo PC)
 const soTurn = lerOpcao(process.argv, 'so-turn') !== null;
+// Som so do programa da janela compartilhada (Windows 11): nativo/som-programa.exe
+const exeSomPrograma = app.isPackaged
+  ? path.join(process.resourcesPath, 'som-programa.exe')
+  : path.join(__dirname, 'nativo', 'som-programa.exe');
+const somDoPrograma = suportaSomDoPrograma({
+  plataforma: process.platform,
+  versao: os.release(),
+  existe: () => fs.existsSync(exeSomPrograma),
+});
 
 // --perfil=2 da a segunda janela um perfil proprio (apelido separado),
 // para testar duas instancias no mesmo PC.
@@ -37,7 +49,11 @@ function criarJanela() {
       // com o jogo na frente a janela fica escondida; sem isto o Chromium freia
       // os relogios dela (ate um por minuto) e o ping que percebe a queda atrasa
       backgroundThrottling: false,
-      additionalArguments: [`--servidor-escolhido=${servidor}`, ...(soTurn ? ['--so-turn'] : [])],
+      additionalArguments: [
+        `--servidor-escolhido=${servidor}`,
+        ...(soTurn ? ['--so-turn'] : []),
+        ...(somDoPrograma ? ['--som-programa'] : []),
+      ],
     },
   });
   janela.removeMenu();
@@ -68,6 +84,14 @@ const prioridadeGpu = criarPrioridadeGpu({
   definir: criarDefinidorWindows(),
 });
 
+// Som do programa: o capturador manda o som cru e a interface toca na trilha
+const pidDeJanela = criarPidDeJanelaWindows();
+const capturaSom = criarCapturaSom({
+  iniciar: (pid) => spawn(exeSomPrograma, [String(pid)], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }),
+  aoDados: (quadros) => janelaPrincipal?.webContents.send('som-programa', quadros),
+  aoFim: () => janelaPrincipal?.webContents.send('som-programa-fim'),
+});
+
 // Versao nova: baixa sozinha do GitHub Releases e instala ao fechar o app.
 const atualizador = criarAtualizador({
   updater: app.isPackaged ? require('electron-updater').autoUpdater : null,
@@ -92,6 +116,18 @@ app.whenReady().then(() => {
   });
   ipcMain.on('definir-atalhos', (e, atalhos) => leitorTeclado.definir(atalhos));
   ipcMain.on('compartilhando-tela', (e, ligado) => (ligado ? prioridadeGpu.ligar() : prioridadeGpu.desligar()));
+  ipcMain.handle('ligar-som-programa', async (e, idFonte) => {
+    const hwnd = hwndDaFonte(idFonte);
+    const pid = hwnd && pidDeJanela(hwnd);
+    if (!somDoPrograma || !pid) return false;
+    try {
+      await capturaSom.ligar(pid);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  ipcMain.on('desligar-som-programa', () => capturaSom.desligar());
   ipcMain.handle('versao-pronta', () => atualizador.versaoPronta());
   ipcMain.on('instalar-atualizacao', () => atualizador.instalar());
   session.defaultSession.setDisplayMediaRequestHandler(handlerTela.aoPedirTela);
@@ -99,3 +135,4 @@ app.whenReady().then(() => {
   atualizador.iniciar();
 });
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => capturaSom.desligar());

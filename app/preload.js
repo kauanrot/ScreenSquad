@@ -6,6 +6,12 @@ const { lerOpcao } = require('./endereco.js');
 contextBridge.exposeInMainWorld('screensquad', {
   servidor: lerOpcao(process.argv, 'servidor-escolhido'),
   soTurn: lerOpcao(process.argv, 'so-turn') !== null,
+  // o PC pega o som so do programa da janela compartilhada (Windows 11)
+  somDoPrograma: lerOpcao(process.argv, 'som-programa') !== null,
+  ligarSomPrograma: (idFonte) => ipcRenderer.invoke('ligar-som-programa', idFonte),
+  desligarSomPrograma: () => ipcRenderer.send('desligar-som-programa'),
+  aoSomPrograma: (funcao) => ipcRenderer.on('som-programa', (e, quadros) => funcao(quadros)),
+  aoFimSomPrograma: (funcao) => ipcRenderer.on('som-programa-fim', () => funcao()),
   listarFontes: () => ipcRenderer.invoke('listar-fontes'),
   escolherFonte: (id, comSom) => ipcRenderer.invoke('escolher-fonte', id, comSom),
   compartilhandoTela: (ligado) => ipcRenderer.send('compartilhando-tela', ligado),

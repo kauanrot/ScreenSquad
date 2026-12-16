@@ -201,7 +201,7 @@ classDiagram
   }
   class seletor {
     <<seletor.js>>
-    +abrirSeletor(fontesOuPromessa, somMarcado, qualidade) Promise
+    +abrirSeletor(fontesOuPromessa, somMarcado, qualidade, somDoPrograma) Promise
   }
   class atalhos {
     <<atalhos.js>>
@@ -230,6 +230,17 @@ classDiagram
     +pedidoDeVolta(codigo, id, chave) msg
     +estadoDasTrilhas(locais, qualidade) estado
   }
+  class somDoProgramaTela {
+    <<renderer som-programa.js>>
+    +modoDoSom(escolha, suporta) programa / pc / nenhum
+    +emQuadros(bytes) / criarTocadorSom()
+    +criarSomDoPrograma(ponte, criarTocador) ligar / desligar
+  }
+  class FilaSom {
+    <<fila-som.js, no AudioWorklet>>
+    junta 60 ms, descarta acima de 250 ms
+    +empurrar(intercalado) / tirar(esquerda, direita)
+  }
   class painelAtalhos {
     <<painel-atalhos.js>>
     +abrirPainelAtalhos(atalhos, telas, telaPadrao) Promise
@@ -246,6 +257,8 @@ classDiagram
     +aoAtalho(funcao)
     +versaoPronta() / aoAtualizacaoPronta(funcao)
     +instalarAtualizacao()
+    +somDoPrograma / ligarSomPrograma(idFonte)
+    +desligarSomPrograma() / aoSomPrograma / aoFimSomPrograma
   }
   class main {
     <<main.js>>
@@ -254,6 +267,7 @@ classDiagram
     IPC compartilhando-tela
     IPC listar-telas / definir-atalhos
     IPC versao-pronta / instalar-atualizacao
+    IPC ligar-som-programa / desligar-som-programa
     envia atalho(nome, apertado)
   }
   class teclado {
@@ -275,6 +289,16 @@ classDiagram
     +INTERVALO_BUSCA 6 h
     +criarAtualizador(updater, empacotado, aoPronta, temporizador) obj
     iniciar / instalar / versaoPronta
+  }
+  class somPrograma {
+    <<som-programa.js>>
+    +suportaSomDoPrograma(plataforma, versao, existe) bool
+    +hwndDaFonte(idFonte) / criarPidDeJanelaWindows()
+    +criarCortador() / criarCapturaSom(iniciar, aoDados, aoFim)
+  }
+  class capturador {
+    <<nativo/som-programa.exe>>
+    som de um programa pelo stdout
   }
   class endereco {
     <<endereco.js>>
@@ -302,6 +326,8 @@ classDiagram
   principal --> volume
   principal --> fala
   principal --> reconexao
+  principal --> somDoProgramaTela
+  somDoProgramaTela ..> FilaSom
   reconexao ..> atalhos
   Grade ..> volume
   painelAtalhos ..> atalhos
@@ -320,6 +346,8 @@ classDiagram
   main --> prioridade
   main --> teclado
   main --> atualizacao
+  main --> somPrograma
+  somPrograma ..> capturador : spawn
   preload ..> endereco
 ```
 
@@ -385,7 +413,7 @@ sequenceDiagram
 | wrangler | `npm run dev` (local, porta 8787) e `npm run deploy` | `server/wrangler.jsonc` |
 | `node --test` | Testa salas, limite, TURN e o protocolo com conexoes falsas | `server/testes/` |
 
-### App — processo principal (`main.js`, `fontes.js`, `prioridade.js`, `teclado.js`, `atualizacao.js`)
+### App — processo principal (`main.js`, `fontes.js`, `prioridade.js`, `teclado.js`, `atualizacao.js`, `som-programa.js`)
 
 | API do Electron | Para que |
 |---|---|
@@ -400,15 +428,25 @@ sequenceDiagram
 | `ipcMain.on('compartilhando-tela')` | Liga a prioridade na placa de video enquanto compartilha, desliga ao parar |
 | `app.getAppMetrics` | Pids de todos os processos do app (o Chromium abre novos; conferido a cada 5 s) |
 | `D3DKMTSetProcessSchedulingPriorityClass` (gdi32, via `koffi`) | Sobe a classe de agendamento da GPU para maxima (ou alta, se o Windows recusar), como o OBS: com um jogo enchendo a placa a captura caia para menos de 10 fps; volta a normal ao parar (`prioridade.js`) |
+| `child_process.spawn` (`som-programa.exe`) | Som so do programa da janela compartilhada: o capturador manda o som cru (float 32, 48000 Hz, estereo) pelo stdout e para quando o stdin fecha (`som-programa.js`) |
+| `GetWindowThreadProcessId` (user32, via `koffi`) | Dono (pid) da janela escolhida no seletor |
+| `ipcMain.handle('ligar-som-programa')` + `webContents.send('som-programa')` | A interface pede o som da janela e recebe os pedacos de som |
 | `electron-updater` (`autoUpdater`) | So no app instalado: procura versao nova no GitHub Releases ao abrir e a cada 6 h, baixa em segundo plano, instala ao fechar; `quitAndInstall` quando a pessoa clica em "Reiniciar e atualizar" (`atualizacao.js`) |
 | `ipcMain.handle('versao-pronta')` + `webContents.send('atualizacao-pronta')` | A interface pergunta ao abrir se ja ha versao baixada e e avisada quando ficar pronta |
 | `app.isPackaged` + `webPreferences.additionalArguments` | Decide o servidor (instalado: nuvem; `npm start`: local) e passa para a interface |
+
+### App — capturador nativo (`nativo/som-programa.exe`, C++)
+
+| API do Windows | Para que |
+|---|---|
+| `ActivateAudioInterfaceAsync` com `AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK` | Captura o som de um processo e dos filhos dele (`PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE`); existe a partir do build 20348 (Windows 11) |
+| `IAudioClient` / `IAudioCaptureClient` | Le o som em pacotes de 20 ms, ja convertido para float 32, 48000 Hz, estereo (`AUTOCONVERTPCM`) |
 
 ### App — ponte (`preload.js`)
 
 | API | Para que |
 |---|---|
-| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`, `listarTelas`, `definirAtalhos`, `aoAtalho`, `versaoPronta`, `aoAtualizacaoPronta`, `instalarAtualizacao`; a interface nao acessa o Node |
+| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`, `listarTelas`, `definirAtalhos`, `aoAtalho`, `somDoPrograma`, `ligarSomPrograma`, `desligarSomPrograma`, `aoSomPrograma`, `aoFimSomPrograma`, `versaoPronta`, `aoAtualizacaoPronta`, `instalarAtualizacao`; a interface nao acessa o Node |
 | `ipcRenderer.invoke` / `send` / `on` | Leva os pedidos ao processo principal e traz os atalhos |
 | `process.argv` | Le o servidor escolhido pelo `main.js` |
 
@@ -422,6 +460,7 @@ sequenceDiagram
 | `addTransceiver` / `replaceTrack` | 4 canais fixos; liga/desliga sem renegociar | `mesh.js` |
 | `RTCRtpSender.setParameters` | `maxBitrate`, `maxFramerate` e `degradationPreference` da qualidade escolhida; reaplicado quando a conexao fica `connected` | `mesh.js`, `qualidade.js` |
 | `RTCRtpTransceiver.setCodecPreferences` | Prefere H264, que o Windows codifica na placa de video (VP8 por software pesa a CPU e sobe a resolucao devagar) | `mesh.js` |
+| `AudioWorklet` + `MediaStreamAudioDestinationNode` | Toca o som do programa que chega do processo principal (fila de 60 ms) e vira a trilha do som da tela | `som-programa.js`, `fila-som.js`, `fila-som-worklet.js` |
 | `getDisplayMedia({audio: {restrictOwnAudio: true}})` | Tira do som do PC o que o proprio app toca (a voz dos amigos): sem eco | `midia.js` |
 | `getUserMedia` | Microfone (com cancelamento de eco) e camera | `midia.js` |
 | `getDisplayMedia` | Captura a tela no tamanho e fps da qualidade (cai no handler do processo principal) | `midia.js` |

@@ -20,15 +20,26 @@ export function ipDoCliente(cabecalhos) {
   return cabecalhos.get('cf-connecting-ip') || 'desconhecido';
 }
 
-const idAleatorio = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const hexAleatorio = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const idAleatorio = () => hexAleatorio(4);
+const voltandoValido = (v) => !!v && typeof v.id === 'string' && typeof v.chave === 'string';
+// chave secreta de cada conexao: so quem entrou recebe; serve para voltar depois de uma queda
+const chaveAleatoria = () => hexAleatorio(16);
 
 export class Protocolo {
   // conexoes(): conexoes abertas, cada uma com dados (etiqueta), guardar(dados), enviar(msg), fechar()
-  constructor({ conexoes, limite = new LimiteTentativas(), obterIceServers = async () => STUN_PADRAO, gerarId = idAleatorio }) {
+  constructor({
+    conexoes,
+    limite = new LimiteTentativas(),
+    obterIceServers = async () => STUN_PADRAO,
+    gerarId = idAleatorio,
+    gerarChave = chaveAleatoria,
+  }) {
     this.conexoes = conexoes;
     this.limite = limite;
     this.obterIceServers = obterIceServers;
     this.gerarId = gerarId;
+    this.gerarChave = gerarChave;
   }
 
   _naSala() {
@@ -70,8 +81,12 @@ export class Protocolo {
     // sabe que esta na sala
     const iceServers = await this.obterIceServers();
     if (conexao.dados?.codigo) return; // um "criar"/"entrar" repetido ja entrou durante a espera
+    const antiga = msg.tipo === 'entrar' ? this._conexaoAntiga(conexao, msg.voltando, String(msg.codigo ?? '')) : null;
 
     const salas = Salas.de(this._naSala().map((c) => c.dados));
+    if (antiga) salas.liberar(antiga.dados.codigo, antiga.dados.id);
+    // servidor reiniciou e a sala sumiu: quem volta traz ela de volta, com o mesmo codigo
+    if (msg.tipo === 'entrar' && voltandoValido(msg.voltando)) salas.recriar(String(msg.codigo ?? ''));
     const id = this.gerarId();
     let codigo;
     let anteriores;
@@ -88,11 +103,36 @@ export class Protocolo {
       throw erro;
     }
 
-    conexao.guardar({ ...conexao.dados, id, codigo, apelido });
-    conexao.enviar({ tipo: 'entrou', codigo, id, participantes: anteriores, iceServers });
+    if (antiga) this._tirar(antiga);
+    const chave = this.gerarChave();
+    conexao.guardar({ ...conexao.dados, id, codigo, apelido, chave });
+    conexao.enviar({ tipo: 'entrou', codigo, id, chave, participantes: anteriores, iceServers });
     for (const outro of this._naSala()) {
       if (outro.dados.codigo === codigo && outro.dados.id !== id) outro.enviar({ tipo: 'chegou', id, apelido });
     }
+  }
+
+  // Quem caiu e voltou manda o id e a chave da conexao antiga. Se o servidor
+  // ainda nao percebeu a queda, a antiga continua na sala (segurando a vaga e,
+  // se estava sozinha, a propria sala) e os outros veriam a pessoa duas vezes.
+  _conexaoAntiga(conexao, voltando, codigo) {
+    if (!voltandoValido(voltando)) return null;
+    const alvo = normalizarCodigo(codigo);
+    return (
+      this._naSala().find(
+        (c) => c !== conexao && c.dados.codigo === alvo && c.dados.id === voltando.id && c.dados.chave === voltando.chave,
+      ) ?? null
+    );
+  }
+
+  // A antiga sai agora (os outros recebem "saiu") e fecha.
+  _tirar(antiga) {
+    const { codigo, id, ip } = antiga.dados;
+    antiga.guardar({ ip }); // fora da sala: o fechamento dela nao avisa "saiu" de novo
+    for (const outro of this._naSala()) {
+      if (outro.dados.codigo === codigo) outro.enviar({ tipo: 'saiu', id });
+    }
+    antiga.fechar();
   }
 
   aoFechar(conexao) {

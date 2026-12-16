@@ -3,6 +3,8 @@
 export const LIMITE = 5;
 export const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
+const FORMATO = new RegExp(`^[${ALFABETO}]{3}-[${ALFABETO}]{3}$`);
+
 export class CodigoInvalido extends Error {}
 export class SalaCheia extends Error {}
 
@@ -54,6 +56,22 @@ export class Salas {
     if (!sala) return;
     sala.delete(id);
     if (sala.size === 0) this.salas.delete(codigo);
+  }
+
+  // Devolve a sala com o mesmo codigo para quem esta voltando depois de o
+  // servidor reiniciar (as salas sumiram junto com as conexoes). false se o
+  // codigo nem tem o formato de um codigo.
+  recriar(codigo) {
+    if (typeof codigo !== 'string') return false;
+    const normal = normalizarCodigo(codigo);
+    if (!FORMATO.test(normal)) return false;
+    if (!this.salas.has(normal)) this.salas.set(normal, new Map());
+    return true;
+  }
+
+  // tira a pessoa mas mantem a sala, mesmo vazia: ela esta voltando com outra conexao
+  liberar(codigo, id) {
+    this.salas.get(codigo)?.delete(id);
   }
 
   participantes(codigo) {

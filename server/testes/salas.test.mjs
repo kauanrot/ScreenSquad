@@ -90,3 +90,53 @@ test('Salas.de remonta as salas na ordem de chegada', () => {
   assert.equal(salas.existe('zzz222'), true);
   assert.equal(salas.existe('AAA-AAA'), false);
 });
+
+test('liberar tira a pessoa mas mantem a sala, mesmo vazia (para quem volta)', () => {
+  const salas = new Salas();
+  const codigo = salas.criar();
+  salas.entrar(codigo, 'a', 'Ana');
+  salas.liberar(codigo, 'a');
+  assert.equal(salas.existe(codigo), true);
+  assert.deepEqual(salas.participantes(codigo), []);
+  assert.deepEqual(salas.entrar(codigo, 'a2', 'Ana'), []);
+});
+
+test('liberar abre a vaga da sala cheia', () => {
+  const salas = new Salas();
+  const codigo = salas.criar();
+  for (let i = 0; i < LIMITE; i++) salas.entrar(codigo, `p${i}`, 'X');
+  salas.liberar(codigo, 'p0');
+  assert.doesNotThrow(() => salas.entrar(codigo, 'novo', 'X'));
+});
+
+test('liberar em sala que nao existe nao quebra', () => {
+  new Salas().liberar('AAA-AAA', 'x');
+});
+
+test('sala cheia com quem voltou continua recusando um sexto', () => {
+  const salas = new Salas();
+  const codigo = salas.criar();
+  for (let i = 0; i < LIMITE; i++) salas.entrar(codigo, `p${i}`, 'X');
+  assert.throws(() => salas.entrar(codigo, 'sexto', 'X'), SalaCheia);
+});
+
+test('recriar devolve a sala com o mesmo codigo (servidor reiniciou)', () => {
+  const salas = new Salas();
+  assert.equal(salas.recriar('k7p-2qx'), true);
+  assert.equal(salas.existe('K7P-2QX'), true);
+  assert.deepEqual(salas.entrar('K7P-2QX', 'a', 'Ana'), []);
+});
+
+test('recriar sala que ja existe nao mexe nela', () => {
+  const salas = new Salas();
+  const codigo = salas.criar();
+  salas.entrar(codigo, 'a', 'Ana');
+  assert.equal(salas.recriar(codigo), true);
+  assert.deepEqual(salas.participantes(codigo), [{ id: 'a', apelido: 'Ana' }]);
+});
+
+test('recriar so aceita codigo no formato certo', () => {
+  const salas = new Salas();
+  for (const ruim of ['', 'AAA', 'AAA-AA1', 'III-OOO', 'AAAA-AAA', 5, null]) assert.equal(salas.recriar(ruim), false, String(ruim));
+  assert.equal(salas.salas.size, 0);
+});

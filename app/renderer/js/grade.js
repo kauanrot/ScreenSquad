@@ -170,6 +170,11 @@ export class Grade {
     quadro.append(botao, painel);
   }
 
+  // borda acesa enquanto a pessoa fala
+  mostrarFalando(id, falando) {
+    this.quadros.get(id)?.quadro.classList.toggle('falando', falando);
+  }
+
   mostrarVolume(id, volume) {
     const q = this.quadros.get(id);
     if (!q) return;

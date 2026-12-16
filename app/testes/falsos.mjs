@@ -82,11 +82,23 @@ class SenderFalso {
   }
 }
 
+// receiver: os testes poem em `fontes` o que getSynchronizationSources devolve
+class ReceiverFalso {
+  constructor() {
+    this.fontes = [];
+  }
+
+  getSynchronizationSources() {
+    return this.fontes;
+  }
+}
+
 class TransceiverFalso {
   constructor(kind, direction) {
     this.kind = kind;
     this.direction = direction;
     this.sender = new SenderFalso();
+    this.receiver = new ReceiverFalso();
     this.preferencias = null;
   }
 

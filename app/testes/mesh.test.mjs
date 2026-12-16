@@ -342,3 +342,26 @@ test('definirIceServers com lista vazia ou invalida mantem o padrao', async () =
   await mesh.conectarCom('b');
   assert.ok(ultima().config.iceServers[0].urls.toString().includes('stun:'));
 });
+
+// --- nivel da voz de cada amigo (destaque de quem fala) ---
+
+test('niveisDeVoz pega o nivel do canal do microfone de cada amigo', async () => {
+  const { mesh } = novo();
+  await mesh.conectarCom('b');
+  ultima().transceivers[0].receiver.fontes = [{ audioLevel: 0.25 }];
+  ultima().transceivers[3].receiver.fontes = [{ audioLevel: 0.9 }]; // som da tela nao conta
+  await mesh.conectarCom('c');
+  assert.deepEqual([...mesh.niveisDeVoz()], [['b', 0.25], ['c', 0]]);
+});
+
+test('niveisDeVoz sem amigos e vazio', () => {
+  const { mesh } = novo();
+  assert.equal(mesh.niveisDeVoz().size, 0);
+});
+
+test('niveisDeVoz de conexao ainda sem canais conta zero', async () => {
+  const { mesh } = novo();
+  await mesh.receberSinal('b', { candidato: { candidate: 'x' } }); // sem par: ignorado
+  mesh.pares.set('c', { pc: new ConexaoFalsa({}), fila: [] });
+  assert.deepEqual([...mesh.niveisDeVoz()], [['c', 0]]);
+});

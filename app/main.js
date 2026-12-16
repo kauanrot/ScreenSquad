@@ -33,6 +33,9 @@ function criarJanela() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      // com o jogo na frente a janela fica escondida; sem isto o Chromium freia
+      // os relogios dela (ate um por minuto) e o ping que percebe a queda atrasa
+      backgroundThrottling: false,
       additionalArguments: [`--servidor-escolhido=${servidor}`, ...(soTurn ? ['--so-turn'] : [])],
     },
   });

@@ -121,7 +121,7 @@ test('manda ping a cada intervalo depois de abrir', async () => {
   const p = s.conectar();
   WebSocketFalso.ultimo().abrir();
   await p;
-  assert.equal(relogio.intervalo, 60000);
+  assert.equal(relogio.intervalo, 10000);
   relogio.funcao();
   assert.deepEqual(JSON.parse(WebSocketFalso.ultimo().enviados.at(-1)), { tipo: 'ping' });
 });
@@ -151,4 +151,53 @@ test('para o ping quando a conexao cai', async () => {
   await p;
   WebSocketFalso.ultimo().cair();
   assert.deepEqual(relogio.limpos, [7]);
+});
+
+// --- perceber a queda: o servidor responde cada ping com pong ---
+
+async function aberta() {
+  const relogio = temporizadorFalso();
+  const s = new Sinalizacao('ws://teste/ws', WebSocketFalso, relogio);
+  const quedas = [];
+  s.addEventListener('caiu', () => quedas.push(1));
+  const p = s.conectar();
+  WebSocketFalso.ultimo().abrir();
+  await p;
+  return { s, relogio, quedas, ws: WebSocketFalso.ultimo() };
+}
+
+test('com pong a conexao segue', async () => {
+  const { relogio, quedas, ws } = await aberta();
+  relogio.funcao();
+  ws.receber({ tipo: 'pong' });
+  relogio.funcao();
+  ws.receber({ tipo: 'pong' });
+  relogio.funcao();
+  assert.deepEqual(quedas, []);
+  assert.equal(ws.enviados.length, 3);
+});
+
+test('sem pong ate o proximo ping a conexao conta como caida', async () => {
+  const { relogio, quedas, ws } = await aberta();
+  relogio.funcao();
+  relogio.funcao();
+  assert.deepEqual(quedas, [1]);
+  assert.equal(ws.fechado, true);
+  assert.deepEqual(relogio.limpos, [7]);
+});
+
+test('queda por falta de pong avisa uma vez so', async () => {
+  const { relogio, quedas } = await aberta();
+  relogio.funcao();
+  relogio.funcao();
+  relogio.funcao();
+  assert.deepEqual(quedas, [1]);
+});
+
+test('qualquer mensagem do servidor tambem prova que a conexao esta viva', async () => {
+  const { relogio, quedas, ws } = await aberta();
+  relogio.funcao();
+  ws.receber({ tipo: 'sinal', de: 'b', dados: {} });
+  relogio.funcao();
+  assert.deepEqual(quedas, []);
 });

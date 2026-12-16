@@ -59,6 +59,7 @@ classDiagram
     +TAMANHO_MAXIMO = 65536
     +limparApelido(texto) str
     +ipDoCliente(cabecalhos) str
+    chave de 16 bytes ao entrar
   }
   class LimiteTentativas {
     <<limite.js>>
@@ -81,6 +82,8 @@ classDiagram
     +sair(codigo, id)
     +participantes(codigo) list
     +existe(codigo) bool
+    +liberar(codigo, id) mantem a sala
+    +recriar(codigo) bool
   }
   class funcoes_salas {
     <<salas.js>>
@@ -120,7 +123,8 @@ classDiagram
   }
   class Sinalizacao {
     <<EventTarget>>
-    ping a cada 60 s enquanto aberta
+    ping a cada 10 s enquanto aberta
+    sem resposta ate o proximo ping: caiu
     +conectar() Promise
     +enviar(msg)
     +fechar()
@@ -139,6 +143,7 @@ classDiagram
     +definirEstado(estado)
     +definirQualidadeTela(id)
     +definirIceServers(lista, soRelay)
+    +niveisDeVoz() Map id-nivel
     +fecharTudo()
     evento trilha / estado / removido
   }
@@ -159,6 +164,7 @@ classDiagram
     +mostrarMicDesligado(id, desligado)
     +mostrarSelo(id, texto)
     +mostrarVolume(id, volume)
+    +mostrarFalando(id, falando)
     aoMudarVolume(id, tipo, valor)
     +ampliar(id)
     +entrarTelaCheia(id)
@@ -210,6 +216,18 @@ classDiagram
     +SOM_DO_VOLUME voz / tela
     +lerVolumes(json) / volumeDe(volumes, apelido)
     +mudarVolume(volumes, apelido, tipo, valor) / textoVolume(v)
+  }
+  class fala {
+    <<fala.js>>
+    +LIMIAR_FALA / SEGURA_MS 400
+    +criarDetectorFala(aoMudar, limiar, seguraMs, agora) atualizar(niveis)
+    +criarMedidorNivel(track, criarContexto, criarStream) ler / parar
+  }
+  class reconexao {
+    <<reconexao.js>>
+    +LIMITE_VOLTA_MS 2 min
+    +pedidoDeVolta(codigo, id, chave) msg
+    +estadoDasTrilhas(locais, qualidade) estado
   }
   class painelAtalhos {
     <<painel-atalhos.js>>
@@ -272,6 +290,9 @@ classDiagram
   principal --> atalhos
   principal --> painelAtalhos
   principal --> volume
+  principal --> fala
+  principal --> reconexao
+  reconexao ..> atalhos
   Grade ..> volume
   painelAtalhos ..> atalhos
   Mesh ..> qualidade
@@ -314,6 +335,25 @@ sequenceDiagram
   Note over B: Bia ja ve a camera da Ana
   B-xS: Bia fecha a janela
   S-->>A: saiu Bia
+```
+
+## Quando a conexao com o servidor cai
+
+A internet piscou, o roteador reiniciou ou o servidor foi publicado de novo. O app percebe pelo `ping` sem resposta (ate 20 s) ou pela conexao fechando, desfaz as conexoes com os amigos mas mantem microfone, camera e tela, e entra de novo na mesma sala dizendo quem era. O servidor tira a conexao antiga, se ainda estiver la (os amigos veem um so `saiu`), e, se a sala sumiu num reinicio, traz ela de volta com o mesmo codigo. Tenta por ate 2 minutos; depois volta para o inicio com um aviso.
+
+```mermaid
+sequenceDiagram
+  participant A as Ana
+  participant S as Servidor
+  participant B as Bia
+  Note over A,S: ping sem pong (ou a conexao fecha)
+  A->>A: aviso "Voltando para a sala...", fecha os pares
+  A->>S: entrar K7P-2QX, voltando {id antigo, chave}
+  S-->>B: saiu (id antigo)
+  S-->>A: entrou, novo id e nova chave, ja esta Bia
+  S-->>B: chegou Ana
+  A->>B: oferta (como quem chega)
+  A->>B: estado: microfone, camera e tela como estavam
 ```
 
 ## APIs usadas e onde
@@ -377,6 +417,8 @@ sequenceDiagram
 | `localStorage` | Guarda no PC o apelido, a ultima qualidade, os atalhos e o volume de cada amigo (pelo apelido) | `principal.js` |
 | `KeyboardEvent.code` / `MouseEvent.button` | O painel grava a tecla fisica (igual em qualquer layout) ou o botao lateral do mouse como codigo do Windows | `atalhos.js`, `painel-atalhos.js` |
 | `HTMLMediaElement.volume` | Volume da voz e do som da tela de cada amigo, so para quem ajusta (0 a 100%) | `principal.js`, `volume.js` |
+| `RTCRtpReceiver.getSynchronizationSources()` | Nivel da voz de cada amigo, para o destaque de quem fala | `mesh.js` |
+| `AnalyserNode` | Nivel do proprio microfone, para o proprio destaque | `fala.js` |
 | `MediaStreamTrack.enabled` | "Apertar para falar" abre e fecha o microfone sem pegar a trilha de novo (nao corta o comeco da fala) | `principal.js` |
 | `AudioContext` (oscilador) | "Toc" de aviso ao mutar ou ligar a tela pelo atalho; so quem apertou ouve | `atalhos.js` |
 | `requestFullscreen` / `fullscreenchange` | Tela cheia do Windows na sala; Esc volta | `principal.js` |
@@ -396,10 +438,11 @@ sequenceDiagram
 | De | Mensagem | Quando |
 |---|---|---|
 | app | `criar{apelido}` / `entrar{codigo, apelido}` | Criar ou entrar numa sala |
+| app | `entrar{codigo, apelido, voltando{id, chave}}` | Voltar depois de uma queda: tira a conexao antiga e recria a sala se ela sumiu |
 | app | `sinal{para, dados}` | Oferta, resposta, candidatos ICE e estado (`microfone`, `camera`, `tela`, `qualidade`) |
-| app | `ping` | A cada 60 s, para nenhuma conexao ociosa ser derrubada no caminho |
-| servidor | `pong` | Resposta automatica ao `ping` (o app ignora) |
-| servidor | `entrou{codigo, id, participantes, iceServers}` | Entrou na sala |
+| app | `ping` | A cada 10 s; tambem impede que uma conexao ociosa seja derrubada no caminho |
+| servidor | `pong` | Resposta automatica ao `ping`; sem nada do servidor ate o proximo ping, o app conta a conexao como caida |
+| servidor | `entrou{codigo, id, chave, participantes, iceServers}` | Entrou na sala; a `chave` prova quem era se a conexao cair |
 | servidor | `chegou{id, apelido}` / `saiu{id}` | Alguem entrou ou saiu |
 | servidor | `sinal{de, dados}` | Repasse de um sinal |
 | servidor | `erro{motivo}` e fecha | `codigo_invalido`, `sala_cheia`, `apelido_invalido`, `muitas_tentativas` |

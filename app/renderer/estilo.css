@@ -129,6 +129,8 @@ input:focus { outline: 2px solid var(--destaque); outline-offset: -1px; }
 }
 .quadro:hover { border-color: var(--texto-2); }
 .quadro.ampliado { border-color: var(--destaque); }
+/* quem esta falando: borda verde (por cima de tudo, ate do ampliado) */
+.quadro.falando { border-color: var(--ligado); box-shadow: inset 0 0 0 2px var(--ligado); }
 
 .quadro video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 

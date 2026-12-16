@@ -11,6 +11,8 @@ const TEXTOS = {
   sem_tela: 'Nao foi possivel compartilhar a tela.',
   muitas_tentativas: 'Muitas tentativas. Espere um minuto e tente de novo.',
   servidor_acordando: 'Conectando ao servidor, aguarde...',
+  reconectando: 'A conexao caiu. Voltando para a sala...',
+  reconexao_falhou: 'A conexao caiu e nao deu para voltar para a sala.',
 };
 
 export function textoAviso(motivo) {

@@ -110,6 +110,17 @@ export class Mesh extends EventTarget {
     for (const id of this.pares.keys()) this._sinal(id, { estado: this.estado });
   }
 
+  // Nivel da voz de cada amigo (0 a 1), lido do canal do microfone sem custo extra.
+  niveisDeVoz() {
+    const niveis = new Map();
+    for (const [id, par] of this.pares) {
+      const t = par.pc.getTransceivers()[SLOTS.indexOf('microfone')];
+      const fonte = t?.receiver?.getSynchronizationSources?.()?.[0];
+      niveis.set(id, fonte?.audioLevel ?? 0);
+    }
+    return niveis;
+  }
+
   fecharTudo() {
     for (const par of this.pares.values()) par.pc.close();
     this.pares.clear();

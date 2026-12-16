@@ -367,3 +367,17 @@ test('mostrarVolume poe os controles no volume salvo', () => {
 test('mostrarVolume de quem nao existe nao quebra', () => {
   grade.mostrarVolume('x', { voz: 0.3, tela: 0 });
 });
+
+// --- destaque de quem fala ---
+
+test('mostrarFalando acende e apaga a borda do quadro', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.mostrarFalando('b', true);
+  assert.equal(quadro('b').classList.contains('falando'), true);
+  grade.mostrarFalando('b', false);
+  assert.equal(quadro('b').classList.contains('falando'), false);
+});
+
+test('mostrarFalando de quem nao existe nao quebra', () => {
+  grade.mostrarFalando('x', true);
+});

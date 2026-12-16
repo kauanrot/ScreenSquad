@@ -2,7 +2,7 @@
 // e textos ficam nos modulos com teste (sinalizacao, mesh, midia, grade, avisos).
 
 import { Sinalizacao } from './sinalizacao.js';
-import { Mesh } from './mesh.js';
+import { Mesh, SLOTS } from './mesh.js';
 import { ligarMicrofone, ligarCamera, capturarTela, somProprioExcluido, desligar } from './midia.js';
 import { abrirSeletor } from './seletor.js';
 import { Grade, escolherVisual, textoSelo } from './grade.js';
@@ -13,6 +13,8 @@ import { conectarComEspera } from './servidor.js';
 import { lerAtalhos, acaoDoAtalho, escolherTela, criarToc, microfoneAberto } from './atalhos.js';
 import { abrirPainelAtalhos } from './painel-atalhos.js';
 import { SOM_DO_VOLUME, lerVolumes, volumeDe, mudarVolume } from './volume.js';
+import { criarDetectorFala, criarMedidorNivel } from './fala.js';
+import { LIMITE_VOLTA_MS, pedidoDeVolta, estadoDasTrilhas } from './reconexao.js';
 
 const $ = (id) => document.getElementById(id);
 const { servidor, soTurn } = window.screensquad;
@@ -33,6 +35,8 @@ let sinalizacao = null;
 let mesh = null;
 let meuId = null;
 let codigoSala = null;
+let minhaChave = null; // o servidor da ao entrar; prova quem eu era se a conexao cair
+let reconectando = false;
 const locais = { microfone: null, camera: null, tela: null, somTela: null };
 let somMarcado = true; // lembra a ultima escolha do "Incluir som do PC"
 // id -> { estado, trilhas: { camera, tela }, sons: { microfone, somTela } }
@@ -41,6 +45,11 @@ let temporizadorAviso = null;
 let atalhos = lerAtalhos(localStorage.getItem('atalhos'));
 // volume de cada amigo, pelo apelido, so para mim
 let volumes = lerVolumes(localStorage.getItem('volumes'));
+// destaque de quem fala: le os niveis a cada 100 ms enquanto estou na sala
+const detectorFala = criarDetectorFala({ aoMudar: (id, falando) => grade.mostrarFalando(id, falando) });
+let relogioFala = null;
+let medidorLocal = null;
+let trilhaMedida = null;
 const toc = criarToc();
 
 // ---------- telas ----------
@@ -99,20 +108,33 @@ function travarInicio(travado) {
   for (const id of ['botao-criar', 'campo-codigo', 'botao-entrar']) $(id).disabled = travado;
 }
 
-async function iniciar(pedido) {
+// volta: entrando de novo depois de uma queda (ver voltarParaSala)
+async function iniciar(pedido, volta = false) {
   if (sinalizacao) return; // ja conectando
   travarInicio(true);
   sinalizacao = {}; // marca "conectando" para ignorar cliques repetidos
+  let conectada;
   try {
-    sinalizacao = await conectarComEspera(() => new Sinalizacao(servidor), {
-      aoEsperar: () => avisar('servidor_acordando', true),
+    conectada = await conectarComEspera(() => new Sinalizacao(servidor), {
+      aoEsperar: () => volta || avisar('servidor_acordando', true),
+      ...(volta ? { limiteMs: LIMITE_VOLTA_MS } : {}),
     });
   } catch {
+    if (volta && !reconectando) return; // saiu da sala enquanto tentava voltar
     sinalizacao = null;
+    if (volta) {
+      sairDaSala();
+      return avisar('reconexao_falhou');
+    }
     travarInicio(false);
     return avisar('servidor_fora');
   }
-  esconderAviso();
+  if (volta && !reconectando) {
+    conectada.fechar(); // saiu da sala enquanto tentava voltar
+    return;
+  }
+  sinalizacao = conectada;
+  if (!volta) esconderAviso();
 
   mesh = new Mesh(sinalizacao);
 
@@ -120,6 +142,16 @@ async function iniciar(pedido) {
     const { id, codigo, participantes } = e.detail;
     meuId = id;
     codigoSala = codigo;
+    minhaChave = e.detail.chave ?? null;
+    // depois de uma queda, o que estava ligado volta junto (sem nada, nao muda nada)
+    const qualidade = obterQualidade(localStorage.getItem('qualidade')).id;
+    for (const slot of SLOTS) mesh.trocarTrilha(slot, locais[slot]);
+    mesh.definirQualidadeTela(qualidade);
+    mesh.definirEstado(estadoDasTrilhas(locais, qualidade));
+    if (reconectando) {
+      reconectando = false;
+      esconderAviso();
+    }
     $('codigo-sala').textContent = codigo;
     $('campo-codigo').value = '';
     mesh.definirIceServers(e.detail.iceServers, soTurn);
@@ -131,6 +163,7 @@ async function iniciar(pedido) {
     atualizarBotoes();
     mostrar('sala');
     ativarAtalhos(true);
+    ligarDestaqueFala(true);
   });
 
   sinalizacao.addEventListener('chegou', (e) => adicionarPessoa(e.detail.id, e.detail.apelido, false));
@@ -140,12 +173,17 @@ async function iniciar(pedido) {
   });
   sinalizacao.addEventListener('sinal', (e) => mesh.receberSinal(e.detail.de, e.detail.dados));
   sinalizacao.addEventListener('erro', (e) => {
+    const eraVolta = reconectando;
     sairDaSala();
-    avisar(e.detail.motivo);
+    avisar(eraVolta ? 'reconexao_falhou' : e.detail.motivo);
   });
   sinalizacao.addEventListener('caiu', () => {
-    sairDaSala();
-    avisar('conexao_caiu');
+    const pedido = pedidoDeVolta({ codigo: codigoSala, id: meuId, chave: minhaChave });
+    if (!pedido) {
+      sairDaSala();
+      return avisar('conexao_caiu');
+    }
+    voltarParaSala(pedido);
   });
 
   mesh.addEventListener('trilha', (e) => {
@@ -222,6 +260,7 @@ function removerPessoa(id) {
 
 // Liga ou desliga microfone/camera: pega a trilha, troca no mesh, avisa os outros.
 async function alternar(slot, ligar, motivoErro) {
+  if (!mesh) return; // voltando para a sala depois de uma queda
   if (locais[slot]) {
     await mesh.trocarTrilha(slot, null);
     desligar(locais[slot]);
@@ -314,6 +353,52 @@ $('botao-tela').addEventListener('click', async () => {
     telaOcupada = false;
   }
 });
+
+// ---------- queda da conexao ----------
+
+// A conexao com o servidor caiu: desfaz as conexoes com os amigos (vao ser
+// refeitas), mas mantem microfone, camera e tela, e entra de novo na sala.
+function voltarParaSala(pedido) {
+  reconectando = true;
+  avisar('reconectando', true);
+  ligarDestaqueFala(false);
+  mesh?.fecharTudo();
+  sinalizacao?.fechar?.(); // pode ser so a marca de "conectando"
+  mesh = null;
+  sinalizacao = null;
+  for (const id of [...pessoas.keys()]) removerPessoa(id);
+  meuId = null;
+  iniciar(pedido, true);
+}
+
+// ---------- destaque de quem fala ----------
+
+function niveisDaSala() {
+  if (locais.microfone !== trilhaMedida) {
+    medidorLocal?.parar();
+    medidorLocal = locais.microfone ? criarMedidorNivel(locais.microfone) : null;
+    trilhaMedida = locais.microfone;
+  }
+  const remotos = mesh?.niveisDeVoz() ?? new Map();
+  const niveis = new Map();
+  for (const [id, pessoa] of pessoas) {
+    if (pessoa.local) {
+      if (microfoneAberto(locais.microfone)) niveis.set(id, medidorLocal.ler());
+    } else if (pessoa.estado.microfone) niveis.set(id, remotos.get(id) ?? 0);
+  }
+  return niveis;
+}
+
+function ligarDestaqueFala(ligado) {
+  clearInterval(relogioFala);
+  // janela escondida (jogando): ninguem ve o destaque, nao precisa medir
+  relogioFala = ligado ? setInterval(() => document.hidden || detectorFala.atualizar(niveisDaSala()), 100) : null;
+  if (ligado) return;
+  detectorFala.atualizar(new Map());
+  medidorLocal?.parar();
+  medidorLocal = null;
+  trilhaMedida = null;
+}
 
 // ---------- atalhos ----------
 
@@ -438,10 +523,13 @@ function atualizarBotoes() {
 }
 
 function sairDaSala() {
+  reconectando = false;
+  minhaChave = null;
+  ligarDestaqueFala(false);
   ativarAtalhos(false);
   sairTelaCheia();
   mesh?.fecharTudo();
-  sinalizacao?.fechar();
+  sinalizacao?.fechar?.(); // pode ser so a marca de "conectando"
   mesh = null;
   sinalizacao = null;
   window.screensquad.compartilhandoTela(false);

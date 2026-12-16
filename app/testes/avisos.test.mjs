@@ -13,6 +13,8 @@ test('cada motivo tem o texto certo', () => {
   assert.equal(textoAviso('sem_tela'), 'Nao foi possivel compartilhar a tela.');
   assert.equal(textoAviso('muitas_tentativas'), 'Muitas tentativas. Espere um minuto e tente de novo.');
   assert.equal(textoAviso('servidor_acordando'), 'Conectando ao servidor, aguarde...');
+  assert.equal(textoAviso('reconectando'), 'A conexao caiu. Voltando para a sala...');
+  assert.equal(textoAviso('reconexao_falhou'), 'A conexao caiu e nao deu para voltar para a sala.');
 });
 
 test('motivo desconhecido tem texto generico', () => {

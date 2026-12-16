@@ -25,6 +25,7 @@
       "fontes.js",
       "endereco.js",
       "prioridade.js",
+      "teclado.js",
       "config.json",
       "renderer/**"
     ],

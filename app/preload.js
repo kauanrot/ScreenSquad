@@ -9,4 +9,7 @@ contextBridge.exposeInMainWorld('screensquad', {
   listarFontes: () => ipcRenderer.invoke('listar-fontes'),
   escolherFonte: (id, comSom) => ipcRenderer.invoke('escolher-fonte', id, comSom),
   compartilhandoTela: (ligado) => ipcRenderer.send('compartilhando-tela', ligado),
+  listarTelas: () => ipcRenderer.invoke('listar-telas'),
+  definirAtalhos: (atalhos) => ipcRenderer.send('definir-atalhos', atalhos),
+  aoAtalho: (funcao) => ipcRenderer.on('atalho', (e, nome, apertado) => funcao(nome, apertado)),
 });

@@ -7,6 +7,7 @@ const path = require('node:path');
 const { mapearFontes, criarHandlerTela } = require('./fontes.js');
 const { escolherServidor, lerOpcao } = require('./endereco.js');
 const { criarPrioridadeGpu, criarDefinidorWindows } = require('./prioridade.js');
+const { criarLeitorTeclado, criarTeclaWindows } = require('./teclado.js');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const servidor = escolherServidor({ empacotado: app.isPackaged, argumentos: process.argv, config });
@@ -45,9 +46,17 @@ function criarJanela() {
   });
 
   janela.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  return janela;
 }
 
 const handlerTela = criarHandlerTela();
+let janelaPrincipal = null;
+// Atalhos com o jogo na frente: a interface manda os atalhos ao entrar na sala
+// (null ao sair) e recebe cada tecla apertada ou solta.
+const leitorTeclado = criarLeitorTeclado({
+  apertada: criarTeclaWindows(),
+  aoMudar: (nome, apertado) => janelaPrincipal?.webContents.send('atalho', nome, apertado),
+});
 // Enquanto compartilha a tela, o app sobe de prioridade na placa de video
 // (senao um jogo aberto derruba a captura para menos de 10 fps).
 const prioridadeGpu = criarPrioridadeGpu({
@@ -65,8 +74,14 @@ app.whenReady().then(() => {
     return mapearFontes(fontes);
   });
   ipcMain.handle('escolher-fonte', (e, id, comSom) => handlerTela.escolher(id, comSom));
+  ipcMain.handle('listar-telas', async () => {
+    const fontes = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
+    handlerTela.guardarFontes(fontes);
+    return mapearFontes(fontes);
+  });
+  ipcMain.on('definir-atalhos', (e, atalhos) => leitorTeclado.definir(atalhos));
   ipcMain.on('compartilhando-tela', (e, ligado) => (ligado ? prioridadeGpu.ligar() : prioridadeGpu.desligar()));
   session.defaultSession.setDisplayMediaRequestHandler(handlerTela.aoPedirTela);
-  criarJanela();
+  janelaPrincipal = criarJanela();
 });
 app.on('window-all-closed', () => app.quit());

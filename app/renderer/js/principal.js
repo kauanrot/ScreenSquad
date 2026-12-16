@@ -10,6 +10,8 @@ import { obterQualidade } from './qualidade.js';
 import { ocultarAposInatividade } from './inatividade.js';
 import { textoAviso } from './avisos.js';
 import { conectarComEspera } from './servidor.js';
+import { lerAtalhos, acaoDoAtalho, escolherTela, criarToc, microfoneAberto } from './atalhos.js';
+import { abrirPainelAtalhos } from './painel-atalhos.js';
 
 const $ = (id) => document.getElementById(id);
 const { servidor, soTurn } = window.screensquad;
@@ -34,6 +36,8 @@ let somMarcado = true; // lembra a ultima escolha do "Incluir som do PC"
 // id -> { estado, trilhas: { camera, tela }, sons: { microfone, somTela } }
 const pessoas = new Map();
 let temporizadorAviso = null;
+let atalhos = lerAtalhos(localStorage.getItem('atalhos'));
+const toc = criarToc();
 
 // ---------- telas ----------
 
@@ -122,6 +126,7 @@ async function iniciar(pedido) {
     }
     atualizarBotoes();
     mostrar('sala');
+    ativarAtalhos(true);
   });
 
   sinalizacao.addEventListener('chegou', (e) => adicionarPessoa(e.detail.id, e.detail.apelido, false));
@@ -213,7 +218,7 @@ async function alternar(slot, ligar, motivoErro) {
   atualizarBotoes();
 }
 
-$('botao-microfone').addEventListener('click', () => alternar('microfone', ligarMicrofone, 'sem_microfone'));
+$('botao-microfone').addEventListener('click', () => alternarMicrofone());
 $('botao-camera').addEventListener('click', () => alternar('camera', ligarCamera, 'sem_camera'));
 
 // Tela: escolhe no seletor proprio, captura e manda video + som do PC.
@@ -225,6 +230,11 @@ async function ligarTela() {
     return avisar('sem_tela');
   }
   if (!escolha) return;
+  await compartilhar(escolha);
+}
+
+// Captura a fonte escolhida (no seletor ou pelo atalho) e manda para todos.
+async function compartilhar(escolha) {
   somMarcado = escolha.comSom;
   const qualidade = obterQualidade(escolha.qualidade).id;
   localStorage.setItem('qualidade', qualidade);
@@ -284,6 +294,83 @@ $('botao-tela').addEventListener('click', async () => {
   }
 });
 
+// ---------- atalhos ----------
+
+// O processo principal so le o teclado dentro da sala e com o painel fechado.
+function ativarAtalhos(ligado) {
+  window.screensquad.definirAtalhos(ligado ? atalhos : null);
+}
+
+$('botao-atalhos').addEventListener('click', async () => {
+  ativarAtalhos(false);
+  const escolha = await abrirPainelAtalhos({
+    atalhos,
+    telas: window.screensquad.listarTelas(),
+    telaPadrao: localStorage.getItem('telaAtalho'),
+  });
+  atalhos = escolha.atalhos;
+  localStorage.setItem('atalhos', JSON.stringify(atalhos));
+  localStorage.setItem('telaAtalho', String(escolha.telaPadrao));
+  if (mesh) ativarAtalhos(true);
+});
+
+// Microfone fechado pelo "falar" (trilha desligada) so abre de novo; aberto, desliga de vez.
+function alternarMicrofone() {
+  if (locais.microfone && !microfoneAberto(locais.microfone)) return abrirOuFecharMicrofone(true);
+  return alternar('microfone', ligarMicrofone, 'sem_microfone');
+}
+
+function abrirOuFecharMicrofone(aberto) {
+  locais.microfone.enabled = aberto;
+  mesh.definirEstado({ microfone: aberto });
+  atualizarPessoa(meuId);
+  atualizarBotoes();
+}
+
+async function compartilharTelaDoAtalho() {
+  let fonte;
+  try {
+    fonte = escolherTela(await window.screensquad.listarTelas(), localStorage.getItem('telaAtalho'));
+  } catch {
+    fonte = null;
+  }
+  if (!fonte) return avisar('sem_tela');
+  await compartilhar({ id: fonte.id, comSom: somMarcado, qualidade: localStorage.getItem('qualidade') });
+}
+
+const acoesDoAtalho = {
+  'alternar-microfone': async () => {
+    await alternarMicrofone();
+    toc(microfoneAberto(locais.microfone));
+  },
+  'abrir-microfone': async () => {
+    if (!locais.microfone) await alternar('microfone', ligarMicrofone, 'sem_microfone');
+    else abrirOuFecharMicrofone(true);
+  },
+  'fechar-microfone': async () => {
+    if (locais.microfone) abrirOuFecharMicrofone(false);
+  },
+  'alternar-tela': async () => {
+    if (telaOcupada) return;
+    telaOcupada = true;
+    try {
+      await (locais.tela ? desligarTela() : compartilharTelaDoAtalho());
+    } finally {
+      telaOcupada = false;
+    }
+    toc(!!locais.tela);
+  },
+};
+
+// Uma acao por vez, na ordem das teclas: soltar o "falar" espera o microfone
+// terminar de ligar, senao ele ficaria aberto.
+let filaAtalhos = Promise.resolve();
+window.screensquad.aoAtalho((nome, apertado) => {
+  const acao = acoesDoAtalho[acaoDoAtalho(nome, apertado)];
+  if (!acao) return;
+  filaAtalhos = filaAtalhos.then(() => mesh && acao()).catch(() => {});
+});
+
 $('botao-copiar').addEventListener('click', async () => {
   await navigator.clipboard.writeText(codigoSala);
   $('botao-copiar').textContent = 'Copiado';
@@ -324,12 +411,13 @@ telas.sala.addEventListener('mousemove', () => {
 });
 
 function atualizarBotoes() {
-  $('botao-microfone').setAttribute('aria-pressed', String(!!locais.microfone));
+  $('botao-microfone').setAttribute('aria-pressed', String(microfoneAberto(locais.microfone)));
   $('botao-camera').setAttribute('aria-pressed', String(!!locais.camera));
   $('botao-tela').setAttribute('aria-pressed', String(!!locais.tela));
 }
 
 function sairDaSala() {
+  ativarAtalhos(false);
   sairTelaCheia();
   mesh?.fecharTudo();
   sinalizacao?.fechar();

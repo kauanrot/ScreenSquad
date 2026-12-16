@@ -194,6 +194,19 @@ classDiagram
     <<seletor.js>>
     +abrirSeletor(fontesOuPromessa, somMarcado, qualidade) Promise
   }
+  class atalhos {
+    <<atalhos.js>>
+    +NOMES_ATALHO mutar / falar / tela
+    +atalhoDoTeclado(evento) / atalhoDoMouse(evento)
+    +textoAtalho(a) / lerAtalhos(json) / mesmoAtalho(a, b)
+    +acaoDoAtalho(nome, apertado) str
+    +escolherTela(fontes, indice) / microfoneAberto(trilha)
+    +criarToc(criarContexto) tocar(ligado)
+  }
+  class painelAtalhos {
+    <<painel-atalhos.js>>
+    +abrirPainelAtalhos(atalhos, telas, telaPadrao) Promise
+  }
   class preload {
     <<ponte window.screensquad>>
     +servidor
@@ -201,12 +214,24 @@ classDiagram
     +listarFontes()
     +escolherFonte(id, comSom)
     +compartilhandoTela(ligado)
+    +listarTelas()
+    +definirAtalhos(atalhosOuNull)
+    +aoAtalho(funcao)
   }
   class main {
     <<main.js>>
     IPC listar-fontes
     IPC escolher-fonte
     IPC compartilhando-tela
+    IPC listar-telas / definir-atalhos
+    envia atalho(nome, apertado)
+  }
+  class teclado {
+    <<teclado.js>>
+    +VK shift / ctrl / alt
+    +criarLeitorTeclado(apertada, aoMudar, temporizador) definir
+    le a cada 30 ms so com atalho definido
+    +criarTeclaWindows(plataforma, carregar) apertada
   }
   class prioridade {
     <<prioridade.js>>
@@ -236,6 +261,9 @@ classDiagram
   principal --> avisos
   principal --> escolherVisual
   principal --> inatividade
+  principal --> atalhos
+  principal --> painelAtalhos
+  painelAtalhos ..> atalhos
   Mesh ..> qualidade
   midia ..> qualidade
   seletor ..> qualidade
@@ -249,6 +277,7 @@ classDiagram
   main --> fontes
   main --> endereco
   main --> prioridade
+  main --> teclado
   preload ..> endereco
 ```
 
@@ -304,6 +333,9 @@ sequenceDiagram
 | `desktopCapturer.getSources` | Lista telas e janelas com miniatura para o seletor (leva ~3 s; a lista fica guardada para a captura) |
 | `session.setDisplayMediaRequestHandler` | Entrega a fonte escolhida quando a interface pede a tela; `audio: 'loopback'` para o som do PC |
 | `ipcMain.handle` | Recebe `listar-fontes` e `escolher-fonte` da interface |
+| `ipcMain.on('definir-atalhos')` + `webContents.send('atalho')` | A interface manda os atalhos ao entrar na sala (null ao sair ou com o painel aberto); o principal avisa cada atalho apertado ou solto |
+| `desktopCapturer.getSources({types: ['screen']})` | `listar-telas`: so as telas, sem miniatura (rapido), para o painel e o atalho de tela |
+| `GetAsyncKeyState` (user32, via `koffi`) | Le as teclas com o jogo na frente sem tirar a tecla do jogo (o `globalShortcut` tiraria e nao avisa quando solta, o que o "apertar para falar" precisa); a cada 30 ms, so na sala (`teclado.js`) |
 | `ipcMain.on('compartilhando-tela')` | Liga a prioridade na placa de video enquanto compartilha, desliga ao parar |
 | `app.getAppMetrics` | Pids de todos os processos do app (o Chromium abre novos; conferido a cada 5 s) |
 | `D3DKMTSetProcessSchedulingPriorityClass` (gdi32, via `koffi`) | Sobe a classe de agendamento da GPU para maxima (ou alta, se o Windows recusar), como o OBS: com um jogo enchendo a placa a captura caia para menos de 10 fps; volta a normal ao parar (`prioridade.js`) |
@@ -313,8 +345,8 @@ sequenceDiagram
 
 | API | Para que |
 |---|---|
-| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`; a interface nao acessa o Node |
-| `ipcRenderer.invoke` / `send` | Leva os pedidos ao processo principal |
+| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`, `listarTelas`, `definirAtalhos`, `aoAtalho`; a interface nao acessa o Node |
+| `ipcRenderer.invoke` / `send` / `on` | Leva os pedidos ao processo principal e traz os atalhos |
 | `process.argv` | Le o servidor escolhido pelo `main.js` |
 
 ### App — interface (`renderer/js/`)
@@ -333,6 +365,9 @@ sequenceDiagram
 | `track.contentHint = 'motion'` | Avisa o codificador que e jogo, muito movimento | `midia.js` |
 | `track.onended` | Percebe quando a janela compartilhada fecha | `principal.js` |
 | `localStorage` | Guarda o apelido e a ultima qualidade no PC | `principal.js` |
+| `KeyboardEvent.code` / `MouseEvent.button` | O painel grava a tecla fisica (igual em qualquer layout) ou o botao lateral do mouse como codigo do Windows | `atalhos.js`, `painel-atalhos.js` |
+| `MediaStreamTrack.enabled` | "Apertar para falar" abre e fecha o microfone sem pegar a trilha de novo (nao corta o comeco da fala) | `principal.js` |
+| `AudioContext` (oscilador) | "Toc" de aviso ao mutar ou ligar a tela pelo atalho; so quem apertou ouve | `atalhos.js` |
 | `requestFullscreen` / `fullscreenchange` | Tela cheia do Windows na sala; Esc volta | `principal.js` |
 | `navigator.clipboard` | Botao de copiar o codigo | `principal.js` |
 | `EventTarget` / `CustomEvent` | `Sinalizacao` e `Mesh` avisam o resto do app | `sinalizacao.js`, `mesh.js` |

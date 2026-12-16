@@ -1,6 +1,7 @@
 // Grade de quadros: um por pessoa, com video (camera ou tela) ou o apelido.
 
 import { QUALIDADES } from './qualidade.js';
+import { textoVolume } from './volume.js';
 
 // O que mostrar no quadro de alguem: a tela tem prioridade sobre a camera.
 export function escolherVisual(estado = {}, trilhas = {}) {
@@ -21,11 +22,17 @@ export class Grade {
   // aoPedirTelaCheia(id): botao de tela cheia de um quadro (quem liga a tela
   // cheia do Windows e o principal.js); aoSairTelaCheia(): o quadro em tela
   // cheia sumiu (a pessoa saiu da sala).
-  constructor(elemento, criarStream = (trilhas) => new MediaStream(trilhas), { aoPedirTelaCheia = () => {}, aoSairTelaCheia = () => {} } = {}) {
+  // aoMudarVolume(id, tipo, valor): controle de volume de um amigo ('voz' ou 'tela', de 0 a 1)
+  constructor(
+    elemento,
+    criarStream = (trilhas) => new MediaStream(trilhas),
+    { aoPedirTelaCheia = () => {}, aoSairTelaCheia = () => {}, aoMudarVolume = () => {} } = {},
+  ) {
     this.elemento = elemento;
     this.criarStream = criarStream;
     this.aoPedirTelaCheia = aoPedirTelaCheia;
     this.aoSairTelaCheia = aoSairTelaCheia;
+    this.aoMudarVolume = aoMudarVolume;
     this.quadros = new Map(); // id -> { quadro, video, trilha }
     this.ampliadoId = null;
     this.telaCheiaId = null;
@@ -73,6 +80,7 @@ export class Grade {
     });
 
     quadro.append(video, inicial, rodape, selo, botaoTelaCheia);
+    if (!local) this._criarVolume(id, quadro);
     quadro.title = 'Clique para ampliar';
     // clicar amplia; clicar no ampliado volta para a grade (menos em tela cheia)
     quadro.addEventListener('click', () => {
@@ -118,6 +126,59 @@ export class Grade {
     this.telaCheiaId = null;
     this.elemento.classList.remove('tela-cheia');
     this.ampliar(null);
+  }
+
+  // Botao de volume e painel com Voz e Som da tela (so nos quadros dos amigos)
+  _criarVolume(id, quadro) {
+    const painel = document.createElement('div');
+    painel.className = 'painel-volume';
+    painel.hidden = true;
+    painel.addEventListener('click', (e) => e.stopPropagation());
+    for (const [tipo, rotulo] of [['voz', 'Voz'], ['tela', 'Som da tela']]) {
+      const linha = document.createElement('label');
+      linha.className = 'linha-volume';
+      linha.dataset.volume = tipo;
+      const nome = document.createElement('span');
+      nome.className = 'nome-volume';
+      nome.textContent = rotulo;
+      const controle = document.createElement('input');
+      controle.type = 'range';
+      controle.min = '0';
+      controle.max = '100';
+      controle.step = '1';
+      controle.value = '100';
+      const valor = document.createElement('span');
+      valor.className = 'valor-volume';
+      valor.textContent = textoVolume(1);
+      controle.addEventListener('input', () => {
+        const v = Number(controle.value) / 100;
+        valor.textContent = textoVolume(v);
+        this.aoMudarVolume(id, tipo, v);
+      });
+      linha.append(nome, controle, valor);
+      painel.append(linha);
+    }
+    const botao = document.createElement('button');
+    botao.className = 'botao-volume';
+    botao.title = 'Volume';
+    botao.textContent = '\u{1F50A}';
+    botao.addEventListener('click', (e) => {
+      e.stopPropagation(); // nao conta como clique no quadro
+      painel.hidden = !painel.hidden;
+    });
+    quadro.addEventListener('mouseleave', () => (painel.hidden = true));
+    quadro.append(botao, painel);
+  }
+
+  mostrarVolume(id, volume) {
+    const q = this.quadros.get(id);
+    if (!q) return;
+    for (const tipo of ['voz', 'tela']) {
+      const linha = q.quadro.querySelector(`.linha-volume[data-volume="${tipo}"]`);
+      if (!linha) continue;
+      linha.querySelector('input').value = String(Math.round(volume[tipo] * 100));
+      linha.querySelector('.valor-volume').textContent = textoVolume(volume[tipo]);
+    }
   }
 
   // texto no canto do quadro, ex.: "Caio · 1080p 60"; null esconde

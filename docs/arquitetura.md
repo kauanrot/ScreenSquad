@@ -158,6 +158,8 @@ classDiagram
     +mostrarVideo(id, track)
     +mostrarMicDesligado(id, desligado)
     +mostrarSelo(id, texto)
+    +mostrarVolume(id, volume)
+    aoMudarVolume(id, tipo, valor)
     +ampliar(id)
     +entrarTelaCheia(id)
     +sairTelaCheia()
@@ -202,6 +204,12 @@ classDiagram
     +acaoDoAtalho(nome, apertado) str
     +escolherTela(fontes, indice) / microfoneAberto(trilha)
     +criarToc(criarContexto) tocar(ligado)
+  }
+  class volume {
+    <<volume.js>>
+    +SOM_DO_VOLUME voz / tela
+    +lerVolumes(json) / volumeDe(volumes, apelido)
+    +mudarVolume(volumes, apelido, tipo, valor) / textoVolume(v)
   }
   class painelAtalhos {
     <<painel-atalhos.js>>
@@ -263,6 +271,8 @@ classDiagram
   principal --> inatividade
   principal --> atalhos
   principal --> painelAtalhos
+  principal --> volume
+  Grade ..> volume
   painelAtalhos ..> atalhos
   Mesh ..> qualidade
   midia ..> qualidade
@@ -364,8 +374,9 @@ sequenceDiagram
 | `getDisplayMedia` | Captura a tela no tamanho e fps da qualidade (cai no handler do processo principal) | `midia.js` |
 | `track.contentHint = 'motion'` | Avisa o codificador que e jogo, muito movimento | `midia.js` |
 | `track.onended` | Percebe quando a janela compartilhada fecha | `principal.js` |
-| `localStorage` | Guarda o apelido e a ultima qualidade no PC | `principal.js` |
+| `localStorage` | Guarda no PC o apelido, a ultima qualidade, os atalhos e o volume de cada amigo (pelo apelido) | `principal.js` |
 | `KeyboardEvent.code` / `MouseEvent.button` | O painel grava a tecla fisica (igual em qualquer layout) ou o botao lateral do mouse como codigo do Windows | `atalhos.js`, `painel-atalhos.js` |
+| `HTMLMediaElement.volume` | Volume da voz e do som da tela de cada amigo, so para quem ajusta (0 a 100%) | `principal.js`, `volume.js` |
 | `MediaStreamTrack.enabled` | "Apertar para falar" abre e fecha o microfone sem pegar a trilha de novo (nao corta o comeco da fala) | `principal.js` |
 | `AudioContext` (oscilador) | "Toc" de aviso ao mutar ou ligar a tela pelo atalho; so quem apertou ouve | `atalhos.js` |
 | `requestFullscreen` / `fullscreenchange` | Tela cheia do Windows na sala; Esc volta | `principal.js` |

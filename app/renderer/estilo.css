@@ -245,6 +245,39 @@ button:disabled, input:disabled { opacity: 0.5; cursor: default; }
 }
 .quadro:hover .botao-tela-cheia, .botao-tela-cheia:focus-visible { opacity: 1; }
 
+/* volume de cada amigo: botao ao lado da tela cheia, painel embaixo dele */
+.botao-volume {
+  position: absolute;
+  top: 10px;
+  right: 54px;
+  padding: 2px 9px;
+  font-size: 16px;
+  line-height: 1.45;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.quadro:hover .botao-volume, .botao-volume:focus-visible { opacity: 1; }
+.painel-volume {
+  position: absolute;
+  top: 48px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(16, 18, 22, 0.92);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: default;
+}
+.painel-volume[hidden] { display: none; }
+.linha-volume { display: grid; grid-template-columns: 80px 140px 42px; align-items: center; gap: 8px; }
+.linha-volume input { padding: 0; border: none; background: none; accent-color: var(--destaque); }
+.valor-volume { text-align: right; color: var(--texto-2); }
+
 .so-tela-cheia { display: none; }
 
 /* ---------- tela cheia: so a imagem, barra flutuando por cima ---------- */

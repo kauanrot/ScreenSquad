@@ -295,3 +295,75 @@ test('textoSelo com tela de versao antiga (sem qualidade) mostra so o apelido', 
   assert.equal(textoSelo('Caio', { tela: true }), 'Caio');
   assert.equal(textoSelo('Caio', { tela: true, qualidade: 'xyz' }), 'Caio');
 });
+
+// --- volume de cada amigo ---
+
+const botaoVolume = (id) => quadro(id).querySelector('.botao-volume');
+const painelVolume = (id) => quadro(id).querySelector('.painel-volume');
+const controle = (id, tipo) => quadro(id).querySelector(`.linha-volume[data-volume="${tipo}"] input`);
+const valor = (id, tipo) => quadro(id).querySelector(`.linha-volume[data-volume="${tipo}"] .valor-volume`).textContent;
+
+test('quadro de amigo tem botao de volume; o proprio nao', () => {
+  grade.adicionar('a', 'Ana', true);
+  grade.adicionar('b', 'Bia', false);
+  assert.equal(quadro('a').querySelector('.botao-volume'), null);
+  assert.ok(botaoVolume('b'));
+});
+
+test('painel de volume tem Voz e Som da tela, comecando em 100%', () => {
+  grade.adicionar('b', 'Bia', false);
+  assert.deepEqual(
+    [...painelVolume('b').querySelectorAll('.nome-volume')].map((n) => n.textContent),
+    ['Voz', 'Som da tela'],
+  );
+  assert.equal(controle('b', 'voz').value, '100');
+  assert.equal(valor('b', 'tela'), '100%');
+});
+
+test('botao de volume abre e fecha o painel sem ampliar o quadro', () => {
+  grade.adicionar('b', 'Bia', false);
+  assert.equal(painelVolume('b').hidden, true);
+  botaoVolume('b').click();
+  assert.equal(painelVolume('b').hidden, false);
+  assert.equal(grade.ampliadoId, null);
+  botaoVolume('b').click();
+  assert.equal(painelVolume('b').hidden, true);
+});
+
+test('clicar dentro do painel nao amplia o quadro', () => {
+  grade.adicionar('b', 'Bia', false);
+  botaoVolume('b').click();
+  painelVolume('b').click();
+  assert.equal(grade.ampliadoId, null);
+});
+
+test('painel fecha quando o mouse sai do quadro', () => {
+  grade.adicionar('b', 'Bia', false);
+  botaoVolume('b').click();
+  quadro('b').dispatchEvent(new MouseEvent('mouseleave'));
+  assert.equal(painelVolume('b').hidden, true);
+});
+
+test('mexer no controle avisa o volume de 0 a 1 e atualiza o texto', () => {
+  const mudancas = [];
+  document.body.innerHTML = '<div id="grade"></div>';
+  el = document.getElementById('grade');
+  grade = new Grade(el, () => new MediaStream(), { aoMudarVolume: (...a) => mudancas.push(a) });
+  grade.adicionar('b', 'Bia', false);
+  controle('b', 'tela').value = '40';
+  controle('b', 'tela').dispatchEvent(new Event('input'));
+  assert.deepEqual(mudancas, [['b', 'tela', 0.4]]);
+  assert.equal(valor('b', 'tela'), '40%');
+});
+
+test('mostrarVolume poe os controles no volume salvo', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.mostrarVolume('b', { voz: 0.3, tela: 0 });
+  assert.equal(controle('b', 'voz').value, '30');
+  assert.equal(valor('b', 'voz'), '30%');
+  assert.equal(valor('b', 'tela'), 'Mudo');
+});
+
+test('mostrarVolume de quem nao existe nao quebra', () => {
+  grade.mostrarVolume('x', { voz: 0.3, tela: 0 });
+});

@@ -12,6 +12,7 @@ import { textoAviso } from './avisos.js';
 import { conectarComEspera } from './servidor.js';
 import { lerAtalhos, acaoDoAtalho, escolherTela, criarToc, microfoneAberto } from './atalhos.js';
 import { abrirPainelAtalhos } from './painel-atalhos.js';
+import { SOM_DO_VOLUME, lerVolumes, volumeDe, mudarVolume } from './volume.js';
 
 const $ = (id) => document.getElementById(id);
 const { servidor, soTurn } = window.screensquad;
@@ -25,6 +26,7 @@ const telas = {
 const grade = new Grade($('grade'), undefined, {
   aoPedirTelaCheia: (id) => entrarTelaCheia(id),
   aoSairTelaCheia: () => sairTelaCheia(),
+  aoMudarVolume: (id, tipo, valor) => mudarVolumeDe(id, tipo, valor),
 });
 const barraFlutuante = ocultarAposInatividade($('barra'));
 let sinalizacao = null;
@@ -37,6 +39,8 @@ let somMarcado = true; // lembra a ultima escolha do "Incluir som do PC"
 const pessoas = new Map();
 let temporizadorAviso = null;
 let atalhos = lerAtalhos(localStorage.getItem('atalhos'));
+// volume de cada amigo, pelo apelido, so para mim
+let volumes = lerVolumes(localStorage.getItem('volumes'));
 const toc = criarToc();
 
 // ---------- telas ----------
@@ -176,6 +180,7 @@ function adicionarPessoa(id, apelido, local) {
     }
   }
   pessoas.set(id, { estado: {}, trilhas: {}, sons, local, apelido });
+  if (!local) aplicarVolume(id);
   atualizarPessoa(id);
 }
 
@@ -187,6 +192,22 @@ function atualizarPessoa(id) {
   grade.mostrarVideo(id, escolherVisual(estado, trilhas));
   grade.mostrarMicDesligado(id, !estado.microfone);
   grade.mostrarSelo(id, textoSelo(pessoa.apelido, estado));
+}
+
+function aplicarVolume(id) {
+  const pessoa = pessoas.get(id);
+  const volume = volumeDe(volumes, pessoa.apelido);
+  for (const [tipo, slot] of Object.entries(SOM_DO_VOLUME)) pessoa.sons[slot].volume = volume[tipo];
+  grade.mostrarVolume(id, volume);
+}
+
+function mudarVolumeDe(id, tipo, valor) {
+  const pessoa = pessoas.get(id);
+  if (!pessoa || pessoa.local) return;
+  volumes = mudarVolume(volumes, pessoa.apelido, tipo, valor);
+  localStorage.setItem('volumes', JSON.stringify(volumes));
+  // vale tambem para outro quadro com o mesmo apelido
+  for (const [outroId, outra] of pessoas) if (!outra.local && outra.apelido === pessoa.apelido) aplicarVolume(outroId);
 }
 
 function removerPessoa(id) {

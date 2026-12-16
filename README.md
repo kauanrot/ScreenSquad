@@ -2,7 +2,7 @@
 
 Programa para Windows para 2 a 5 amigos se verem e se ouvirem enquanto jogam, cada um na sua casa: tela (com som do PC), camera e microfone. Sem contas, sem chat, sem historico.
 
-Versao atual: **v0.3** — tela cheia e escolha da qualidade da tela (servidor na nuvem e instalador `.exe` desde a v0.2). Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
+Versao atual: **v0.4** — tela fluida jogando, atalhos (mutar, apertar para falar, compartilhar a tela), volume de cada amigo, destaque de quem fala, volta automatica para a sala, atualizacao automatica e som so do programa compartilhado. Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
 
 ## Instalar (para quem so vai usar)
 
@@ -129,7 +129,8 @@ Configuracao em `server/wrangler.jsonc`. Para publicar (uma vez por conta):
 
 - **Som do PC no Windows 10:** o Windows 10 nao deixa tirar o som do proprio ScreenSquad da captura; quem compartilha com "Incluir som do PC" num Windows 10 faz os amigos ouvirem eco. Por enquanto, no Windows 10 deixe a caixa desmarcada.
 - **60 fps:** a captura da tela do Chromium pode entregar menos que 60 quadros por segundo (num PC de teste deu cerca de 48); 30 fps sai certinho.
-- **Reinicio do servidor:** se a Cloudflare reiniciar o servidor (por exemplo ao publicar uma versao nova), quem estiver numa sala cai e precisa entrar de novo com o mesmo codigo.
+- **Reinicio do servidor:** se a Cloudflare reiniciar o servidor (por exemplo ao publicar uma versao nova), o app volta sozinho para a mesma sala em cerca de 1 s; os amigos veem cada um sair e voltar.
+- **Som so do programa:** precisa do Windows 11; apps da Microsoft Store podem nao mandar som assim (a janela deles e de outro programa).
 - **Plano gratis da Cloudflare:** 100 mil requisicoes por dia, de sobra para um grupo de amigos.
 - **Sem atualizacao automatica:** versao nova, cada um baixa e instala de novo.
 - **Jogando e compartilhando:** enquanto voce compartilha a tela, o ScreenSquad pede ao Windows prioridade na placa de video (como o OBS faz). Sem isso, um jogo pesado derrubava a tela compartilhada para menos de 10 fps. O jogo perde um pouco de fps enquanto compartilha; ao parar, tudo volta ao normal. Jogo em tela cheia exclusiva pode capturar pior: prefira "janela sem bordas".

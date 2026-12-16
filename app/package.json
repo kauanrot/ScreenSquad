@@ -1,6 +1,6 @@
 {
   "name": "screensquad",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Compartilhar tela, camera e microfone entre amigos",
   "main": "main.js",
   "private": true,

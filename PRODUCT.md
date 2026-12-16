@@ -22,4 +22,15 @@ Se uma ideia puxar o projeto nessa direcao, ela fica de fora.
 - **v0.1** — funciona no PC do usuario: servidor local, duas janelas do app se conectando com microfone, camera e tela (com som do PC).
 - **v0.2** — servidor hospedado na Cloudflare (Workers, gratis, WSS, sempre no ar), TURN da Cloudflare para conexoes entre casas e instalador `.exe` para testar com um amigo em outra casa.
 - **v0.3** — tela cheia com controles flutuando por cima e escolha da qualidade da tela (720p/1080p, 30/60 fps) por quem compartilha.
-- **Depois** — destaque de quem fala, reconexao automatica, volume por pessoa, atalho global para mutar, icone na bandeja, push-to-talk.
+- **v0.4 (planejada)** — pedidos do usuario em 2026-12-16:
+  - **Tela fluida jogando** (feito: prioridade na placa de video enquanto compartilha, `app/prioridade.js`). Com um jogo aberto a tela compartilhada cai para ~10 fps ou menos, mesmo em 1080p 60. Primeiro medir com o jogo aberto (fps e `qualityLimitationReason` do WebRTC); suspeitos: o app em segundo plano sendo freado pelo Chromium (falta `backgroundThrottling: false` e as opcoes de nao frear janela escondida), o jogo disputando a placa de video com a captura e o H.264, e jogo em tela cheia exclusiva (testar "janela sem bordas").
+  - **Volume da tela por quem assiste.** Cada pessoa que assiste ajusta (e pode zerar) o volume do som da tela de quem compartilha, so para ela.
+  - **Som so do aplicativo compartilhado.** Ao escolher uma janela (Valorant, navegador), mandar so o som daquele programa, e nao o do PC inteiro; tela inteira continua com o som do PC. Precisa da captura de som por programa do Windows (so Windows 11) via modulo nativo, porque o Chromium nao captura som de janela. Resolve tambem o eco do Discord.
+  - **Atalho para compartilhar a tela.** Uma tecla que, de qualquer lugar (com o jogo na frente), liga ou desliga o compartilhamento de uma fonte fixa escolhida antes (ex.: sempre a Tela 1, na ultima qualidade e com a ultima escolha de som).
+  - Sugestoes do Claude (aprovadas pelo usuario, entram na v0.4; ordem por utilidade):
+    - **Atalho global para mutar / push-to-talk:** funciona com o jogo na frente, sem trocar de janela.
+    - **Volume por pessoa (voz):** no mesmo controle do volume da tela.
+    - **Destaque de quem fala:** borda acesa no quadro de quem esta falando.
+    - **Atualizacao automatica pelo GitHub Releases:** ninguem precisa baixar o instalador de novo a cada versao.
+    - **Reconexao automatica:** se a internet piscar, volta para a mesma sala sozinho.
+- **Depois** — icone na bandeja; resolver o eco do som do PC no Windows 10; TURN (a Cloudflare pede cartao cadastrado).

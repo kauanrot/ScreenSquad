@@ -200,11 +200,20 @@ classDiagram
     +soTurn
     +listarFontes()
     +escolherFonte(id, comSom)
+    +compartilhandoTela(ligado)
   }
   class main {
     <<main.js>>
     IPC listar-fontes
     IPC escolher-fonte
+    IPC compartilhando-tela
+  }
+  class prioridade {
+    <<prioridade.js>>
+    +CLASSES normal 2 / alta 4 / maxima 5
+    +criarPrioridadeGpu(listarPids, definir, temporizador) obj
+    ligar / desligar / conferir a cada 5 s
+    +criarDefinidorWindows(plataforma, carregar) definir
   }
   class endereco {
     <<endereco.js>>
@@ -239,6 +248,7 @@ classDiagram
   preload ..> main : IPC
   main --> fontes
   main --> endereco
+  main --> prioridade
   preload ..> endereco
 ```
 
@@ -285,7 +295,7 @@ sequenceDiagram
 | wrangler | `npm run dev` (local, porta 8787) e `npm run deploy` | `server/wrangler.jsonc` |
 | `node --test` | Testa salas, limite, TURN e o protocolo com conexoes falsas | `server/testes/` |
 
-### App — processo principal (`main.js`, `fontes.js`)
+### App — processo principal (`main.js`, `fontes.js`, `prioridade.js`)
 
 | API do Electron | Para que |
 |---|---|
@@ -294,14 +304,17 @@ sequenceDiagram
 | `desktopCapturer.getSources` | Lista telas e janelas com miniatura para o seletor (leva ~3 s; a lista fica guardada para a captura) |
 | `session.setDisplayMediaRequestHandler` | Entrega a fonte escolhida quando a interface pede a tela; `audio: 'loopback'` para o som do PC |
 | `ipcMain.handle` | Recebe `listar-fontes` e `escolher-fonte` da interface |
+| `ipcMain.on('compartilhando-tela')` | Liga a prioridade na placa de video enquanto compartilha, desliga ao parar |
+| `app.getAppMetrics` | Pids de todos os processos do app (o Chromium abre novos; conferido a cada 5 s) |
+| `D3DKMTSetProcessSchedulingPriorityClass` (gdi32, via `koffi`) | Sobe a classe de agendamento da GPU para maxima (ou alta, se o Windows recusar), como o OBS: com um jogo enchendo a placa a captura caia para menos de 10 fps; volta a normal ao parar (`prioridade.js`) |
 | `app.isPackaged` + `webPreferences.additionalArguments` | Decide o servidor (instalado: nuvem; `npm start`: local) e passa para a interface |
 
 ### App — ponte (`preload.js`)
 
 | API | Para que |
 |---|---|
-| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`; a interface nao acessa o Node |
-| `ipcRenderer.invoke` | Leva os pedidos ao processo principal |
+| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`; a interface nao acessa o Node |
+| `ipcRenderer.invoke` / `send` | Leva os pedidos ao processo principal |
 | `process.argv` | Le o servidor escolhido pelo `main.js` |
 
 ### App — interface (`renderer/js/`)

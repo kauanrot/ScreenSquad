@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld('screensquad', {
   soTurn: lerOpcao(process.argv, 'so-turn') !== null,
   listarFontes: () => ipcRenderer.invoke('listar-fontes'),
   escolherFonte: (id, comSom) => ipcRenderer.invoke('escolher-fonte', id, comSom),
+  compartilhandoTela: (ligado) => ipcRenderer.send('compartilhando-tela', ligado),
 });

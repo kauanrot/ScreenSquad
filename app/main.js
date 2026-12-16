@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { mapearFontes, criarHandlerTela } = require('./fontes.js');
 const { escolherServidor, lerOpcao } = require('./endereco.js');
+const { criarPrioridadeGpu, criarDefinidorWindows } = require('./prioridade.js');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const servidor = escolherServidor({ empacotado: app.isPackaged, argumentos: process.argv, config });
@@ -47,6 +48,12 @@ function criarJanela() {
 }
 
 const handlerTela = criarHandlerTela();
+// Enquanto compartilha a tela, o app sobe de prioridade na placa de video
+// (senao um jogo aberto derruba a captura para menos de 10 fps).
+const prioridadeGpu = criarPrioridadeGpu({
+  listarPids: () => app.getAppMetrics().map((m) => m.pid),
+  definir: criarDefinidorWindows(),
+});
 
 app.whenReady().then(() => {
   ipcMain.handle('listar-fontes', async () => {
@@ -58,6 +65,7 @@ app.whenReady().then(() => {
     return mapearFontes(fontes);
   });
   ipcMain.handle('escolher-fonte', (e, id, comSom) => handlerTela.escolher(id, comSom));
+  ipcMain.on('compartilhando-tela', (e, ligado) => (ligado ? prioridadeGpu.ligar() : prioridadeGpu.desligar()));
   session.defaultSession.setDisplayMediaRequestHandler(handlerTela.aoPedirTela);
   criarJanela();
 });

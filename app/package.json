@@ -24,6 +24,7 @@
       "preload.js",
       "fontes.js",
       "endereco.js",
+      "prioridade.js",
       "config.json",
       "renderer/**"
     ],
@@ -40,5 +41,8 @@
     "nsis": {
       "artifactName": "ScreenSquad-Setup-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "koffi": "^3.5.0"
   }
 }

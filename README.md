@@ -113,6 +113,7 @@ Configuracao em `server/wrangler.jsonc`. Para publicar (uma vez por conta):
 - **Reinicio do servidor:** se a Cloudflare reiniciar o servidor (por exemplo ao publicar uma versao nova), quem estiver numa sala cai e precisa entrar de novo com o mesmo codigo.
 - **Plano gratis da Cloudflare:** 100 mil requisicoes por dia, de sobra para um grupo de amigos.
 - **Sem atualizacao automatica:** versao nova, cada um baixa e instala de novo.
+- **Jogando e compartilhando:** enquanto voce compartilha a tela, o ScreenSquad pede ao Windows prioridade na placa de video (como o OBS faz). Sem isso, um jogo pesado derrubava a tela compartilhada para menos de 10 fps. O jogo perde um pouco de fps enquanto compartilha; ao parar, tudo volta ao normal. Jogo em tela cheia exclusiva pode capturar pior: prefira "janela sem bordas".
 - A tela vai em ate 1080p a 60 fps. Cada amigo assistindo recebe uma copia: em 1080p 60 sao ate 8 Mbps por amigo, entao com 4 assistindo chega a ~32 Mbps de upload. Se a internet nao aguentar, o WebRTC baixa a qualidade sozinho.
 - O video usa H.264, que o Windows codifica na placa de video. Num PC sem isso, cai para VP8 na CPU (imagem sobe de qualidade mais devagar).
 - Mensagens como `wgc_capturer_win.cc ... Failed to start capture` no terminal sao do Windows tentando tirar miniatura de janelas minimizadas; podem ser ignoradas.

@@ -243,6 +243,7 @@ async function ligarTela() {
   if (captura.audio) console.info('som do proprio app excluido:', somProprioExcluido(captura.audio));
   locais.tela = captura.video;
   locais.somTela = captura.audio;
+  window.screensquad.compartilhandoTela(true);
   // janela compartilhada fechou ou "Parar compartilhamento" do Windows
   captura.video.addEventListener('ended', () => {
     if (locais.tela === captura.video) desligarTela();
@@ -259,6 +260,7 @@ async function desligarTela() {
   const { tela, somTela } = locais;
   locais.tela = null;
   locais.somTela = null;
+  window.screensquad.compartilhandoTela(false);
   if (mesh) {
     await mesh.trocarTrilha('tela', null);
     await mesh.trocarTrilha('somTela', null);
@@ -333,6 +335,7 @@ function sairDaSala() {
   sinalizacao?.fechar();
   mesh = null;
   sinalizacao = null;
+  window.screensquad.compartilhandoTela(false);
   for (const slot of Object.keys(locais)) {
     desligar(locais[slot]);
     locais[slot] = null;

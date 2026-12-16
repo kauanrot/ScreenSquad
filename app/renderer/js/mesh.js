@@ -7,10 +7,11 @@
 // Quem acabou de chegar oferece (conectarCom); quem ja estava responde
 // (receberSinal). Assim os dois lados nunca oferecem ao mesmo tempo.
 
+import { QUALIDADE_PADRAO, obterQualidade, aplicarParametros } from './qualidade.js';
+
 export const SLOTS = ['microfone', 'camera', 'tela', 'somTela'];
 const TIPOS = ['audio', 'video', 'video', 'audio'];
 const CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-const FPS_TELA = 30;
 const CODEC_PREFERIDO = 'video/H264';
 
 // H264 primeiro: no Windows ele costuma ser codificado pela placa de video
@@ -32,6 +33,7 @@ export class Mesh extends EventTarget {
     this.trilhasLocais = { microfone: null, camera: null, tela: null, somTela: null };
     this.estado = { microfone: false, camera: false, tela: false };
     this.config = CONFIG;
+    this.qualidadeTela = obterQualidade(QUALIDADE_PADRAO);
   }
 
   // Servidores STUN/TURN vindos do servidor no "entrou". soRelay forca o
@@ -97,6 +99,12 @@ export class Mesh extends EventTarget {
     await Promise.all([...this.pares.values()].map((par) => this._aplicar(par, slot)));
   }
 
+  // Qualidade da tela que eu compartilho; com a tela ligada, vale na hora.
+  async definirQualidadeTela(id) {
+    this.qualidadeTela = obterQualidade(id);
+    await Promise.all([...this.pares.values()].map((par) => this._aplicarParametrosTela(par)));
+  }
+
   definirEstado(estado) {
     this.estado = { ...this.estado, ...estado };
     for (const id of this.pares.keys()) this._sinal(id, { estado: this.estado });
@@ -126,7 +134,10 @@ export class Mesh extends EventTarget {
 
     pc.addEventListener('connectionstatechange', () => {
       // resolve quem entra atrasado: ja ve o que esta ligado
-      if (pc.connectionState === 'connected') this._sinal(id, { estado: this.estado });
+      if (pc.connectionState === 'connected') {
+        this._sinal(id, { estado: this.estado });
+        this._aplicarParametrosTela(par);
+      }
     });
 
     return par;
@@ -154,15 +165,19 @@ export class Mesh extends EventTarget {
     if (!t) return;
     const track = this.trilhasLocais[slot];
     await t.sender.replaceTrack(track);
-    if (slot === 'tela' && track) {
-      try {
-        const p = t.sender.getParameters();
-        if (!p.encodings?.length) p.encodings = [{}];
-        p.encodings[0].maxFramerate = FPS_TELA;
-        await t.sender.setParameters(p);
-      } catch {
-        // antes da negociacao terminar o navegador pode recusar; a trilha ja foi trocada
-      }
+    if (slot === 'tela') await this._aplicarParametrosTela(par);
+  }
+
+  // Limite de bitrate e fps da qualidade escolhida. Antes da negociacao
+  // terminar o navegador pode recusar: por isso tambem roda no 'connected'.
+  async _aplicarParametrosTela(par) {
+    if (!this.trilhasLocais.tela) return;
+    const t = par.pc.getTransceivers()[SLOTS.indexOf('tela')];
+    if (!t) return;
+    try {
+      await t.sender.setParameters(aplicarParametros(t.sender.getParameters(), this.qualidadeTela));
+    } catch {
+      // recusado: a trilha ja foi trocada; tenta de novo no 'connected'
     }
   }
 

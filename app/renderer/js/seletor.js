@@ -1,9 +1,11 @@
 // Seletor proprio de telas e janelas para compartilhar.
-// Devolve { id, comSom } da fonte clicada, ou null se cancelar.
+// Devolve { id, comSom, qualidade } da fonte clicada, ou null se cancelar.
 // `fontes` pode ser a lista ou uma promessa dela: o seletor abre na hora
 // com "Carregando..." (listar as janelas do Windows leva alguns segundos).
 
-export function abrirSeletor(fontes, somMarcado) {
+import { QUALIDADES, obterQualidade, textoUpload } from './qualidade.js';
+
+export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
   return new Promise((resolver, rejeitar) => {
     const fundo = document.createElement('div');
     fundo.className = 'seletor';
@@ -23,6 +25,30 @@ export function abrirSeletor(fontes, somMarcado) {
     som.type = 'checkbox';
     som.checked = !!somMarcado;
     rotuloSom.append(som, ' Incluir som do PC');
+
+    // linha de qualidade: escolher antes de clicar na fonte
+    let qualidade = obterQualidade(qualidadeInicial).id;
+    const linhaQualidade = document.createElement('div');
+    linhaQualidade.className = 'linha-qualidade';
+    const rotuloQualidade = document.createElement('span');
+    rotuloQualidade.className = 'rotulo-qualidade';
+    rotuloQualidade.textContent = 'Qualidade';
+    const upload = document.createElement('p');
+    upload.className = 'upload';
+    const botoes = Object.values(QUALIDADES).map((q) => {
+      const b = document.createElement('button');
+      b.className = 'qualidade';
+      b.textContent = q.rotulo;
+      b.addEventListener('click', () => marcar(q.id));
+      return b;
+    });
+    const marcar = (id) => {
+      qualidade = id;
+      for (const [i, q] of Object.values(QUALIDADES).entries()) botoes[i].setAttribute('aria-pressed', String(q.id === id));
+      upload.textContent = textoUpload(QUALIDADES[id]);
+    };
+    linhaQualidade.append(rotuloQualidade, ...botoes);
+    marcar(qualidade);
 
     const cancelar = document.createElement('button');
     cancelar.className = 'cancelar';
@@ -63,7 +89,7 @@ export function abrirSeletor(fontes, somMarcado) {
       nome.className = 'nome-fonte';
       nome.textContent = f.nome;
       botao.append(img, nome);
-      botao.addEventListener('click', () => fechar({ id: f.id, comSom: som.checked }));
+      botao.addEventListener('click', () => fechar({ id: f.id, comSom: som.checked, qualidade }));
       return botao;
     };
 
@@ -87,7 +113,7 @@ export function abrirSeletor(fontes, somMarcado) {
     rodape.className = 'seletor-rodape';
     rodape.append(rotuloSom, cancelar);
 
-    caixa.append(titulo, lista, rodape);
+    caixa.append(titulo, lista, linhaQualidade, upload, rodape);
     fundo.append(caixa);
     document.body.append(fundo);
   });

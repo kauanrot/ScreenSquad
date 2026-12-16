@@ -3,7 +3,7 @@ GlobalRegistrator.register();
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { Grade, escolherVisual } from '../renderer/js/grade.js';
+import { Grade, escolherVisual, textoSelo } from '../renderer/js/grade.js';
 import { trilhaFalsa } from './falsos.mjs';
 
 let el;
@@ -158,4 +158,140 @@ test('escolherVisual devolve null se a camera esta ligada mas a trilha ainda nao
 
 test('escolherVisual sem estado devolve null', () => {
   assert.equal(escolherVisual(undefined, { camera: trilhaFalsa('video') }), null);
+});
+
+// --- tela cheia ---
+
+function gradeComTelaCheia() {
+  const chamadas = { pedir: [], sair: 0 };
+  const g = new Grade(el, (t) => new MediaStream(), {
+    aoPedirTelaCheia: (id) => chamadas.pedir.push(id),
+    aoSairTelaCheia: () => chamadas.sair++,
+  });
+  return { g, chamadas };
+}
+
+test('cada quadro tem um botao de tela cheia', () => {
+  grade.adicionar('b', 'Bia', false);
+  const botao = quadro('b').querySelector('.botao-tela-cheia');
+  assert.ok(botao);
+  assert.equal(botao.title, 'Tela cheia');
+});
+
+test('clicar no botao de tela cheia avisa com o id e nao amplia', () => {
+  el.innerHTML = '';
+  const { g, chamadas } = gradeComTelaCheia();
+  g.adicionar('b', 'Bia', false);
+  quadro('b').querySelector('.botao-tela-cheia').click();
+  assert.deepEqual(chamadas.pedir, ['b']);
+  assert.equal(g.ampliadoId, null);
+});
+
+test('sem callback o botao de tela cheia nao quebra', () => {
+  grade.adicionar('b', 'Bia', false);
+  quadro('b').querySelector('.botao-tela-cheia').click();
+  assert.equal(grade.telaCheiaId, null);
+});
+
+test('entrarTelaCheia amplia o quadro e marca a grade', () => {
+  grade.adicionar('a', 'Ana', true);
+  grade.adicionar('b', 'Bia', false);
+  grade.entrarTelaCheia('b');
+  assert.equal(grade.telaCheiaId, 'b');
+  assert.equal(grade.ampliadoId, 'b');
+  assert.ok(el.classList.contains('tela-cheia'));
+  assert.ok(quadro('b').classList.contains('ampliado'));
+});
+
+test('entrarTelaCheia com id que nao existe nao faz nada', () => {
+  grade.entrarTelaCheia('x');
+  assert.equal(grade.telaCheiaId, null);
+  assert.ok(!el.classList.contains('tela-cheia'));
+});
+
+test('sairTelaCheia volta para a grade', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.entrarTelaCheia('b');
+  grade.sairTelaCheia();
+  assert.equal(grade.telaCheiaId, null);
+  assert.equal(grade.ampliadoId, null);
+  assert.ok(!el.classList.contains('tela-cheia'));
+});
+
+test('em tela cheia, clicar no quadro nao volta para a grade', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.entrarTelaCheia('b');
+  quadro('b').click();
+  assert.equal(grade.ampliadoId, 'b');
+});
+
+test('remover o quadro em tela cheia sai da tela cheia e avisa', () => {
+  el.innerHTML = '';
+  const { g, chamadas } = gradeComTelaCheia();
+  g.adicionar('b', 'Bia', false);
+  g.entrarTelaCheia('b');
+  g.remover('b');
+  assert.equal(g.telaCheiaId, null);
+  assert.equal(chamadas.sair, 1);
+});
+
+test('remover outro quadro nao mexe na tela cheia', () => {
+  el.innerHTML = '';
+  const { g, chamadas } = gradeComTelaCheia();
+  g.adicionar('b', 'Bia', false);
+  g.adicionar('c', 'Caio', false);
+  g.entrarTelaCheia('b');
+  g.remover('c');
+  assert.equal(g.telaCheiaId, 'b');
+  assert.equal(chamadas.sair, 0);
+});
+
+test('mostrarSelo escreve e esconde o selo do quadro', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.mostrarSelo('b', 'Bia · 1080p 60');
+  const selo = quadro('b').querySelector('.selo');
+  assert.equal(selo.textContent, 'Bia · 1080p 60');
+  assert.equal(selo.hidden, false);
+  grade.mostrarSelo('b', null);
+  assert.equal(selo.hidden, true);
+});
+
+test('mostrarSelo de quem nao existe nao quebra', () => {
+  grade.mostrarSelo('x', 'nada');
+});
+
+test('o video do quadro em tela cheia sumir sai da tela cheia e avisa', () => {
+  el.innerHTML = '';
+  const { g, chamadas } = gradeComTelaCheia();
+  g.adicionar('b', 'Bia', false);
+  g.mostrarVideo('b', trilhaFalsa('video'));
+  g.entrarTelaCheia('b');
+  g.mostrarVideo('b', null);
+  assert.equal(g.telaCheiaId, null);
+  assert.equal(chamadas.sair, 1);
+});
+
+test('trocar o video do quadro em tela cheia por outro nao sai', () => {
+  el.innerHTML = '';
+  const { g, chamadas } = gradeComTelaCheia();
+  g.adicionar('b', 'Bia', false);
+  g.mostrarVideo('b', trilhaFalsa('video'));
+  g.entrarTelaCheia('b');
+  g.mostrarVideo('b', trilhaFalsa('video'));
+  assert.equal(g.telaCheiaId, 'b');
+  assert.equal(chamadas.sair, 0);
+});
+
+test('textoSelo mostra apelido e qualidade de quem compartilha a tela', () => {
+  assert.equal(textoSelo('Caio', { tela: true, qualidade: '1080p60' }), 'Caio · 1080p 60');
+});
+
+test('textoSelo sem tela ligada e null', () => {
+  assert.equal(textoSelo('Caio', { tela: false, qualidade: '1080p60' }), null);
+  assert.equal(textoSelo('Caio', {}), null);
+});
+
+test('textoSelo com tela de versao antiga (sem qualidade) mostra so o apelido', () => {
+  assert.equal(textoSelo('Caio', { tela: true }), 'Caio');
+  assert.equal(textoSelo('Caio', { tela: true, qualidade: 'xyz' }), 'Caio');
 });

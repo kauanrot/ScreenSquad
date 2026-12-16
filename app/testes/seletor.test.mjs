@@ -17,6 +17,9 @@ beforeEach(() => {
 const modal = () => document.querySelector('.seletor');
 const opcoes = () => [...document.querySelectorAll('.seletor .fonte')];
 const caixaSom = () => document.querySelector('.seletor input[type="checkbox"]');
+const botoesQualidade = () => [...document.querySelectorAll('.seletor .qualidade')];
+const marcada = () => botoesQualidade().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+const textoUpload = () => document.querySelector('.seletor .upload').textContent;
 
 test('mostra uma miniatura por fonte, na ordem recebida', () => {
   abrirSeletor(FONTES, false);
@@ -28,7 +31,7 @@ test('clicar numa miniatura devolve id e comSom da caixa', async () => {
   const p = abrirSeletor(FONTES, false);
   caixaSom().checked = true;
   opcoes()[1].click();
-  assert.deepEqual(await p, { id: 'window:10:0', comSom: true });
+  assert.deepEqual(await p, { id: 'window:10:0', comSom: true, qualidade: '1080p30' });
 });
 
 test('a caixa comeca conforme somMarcado', () => {
@@ -73,7 +76,7 @@ test('abre na hora com "Carregando" e mostra as fontes quando a promessa chega',
   assert.equal(document.querySelector('.seletor .carregando'), null);
   assert.equal(opcoes().length, 2);
   opcoes()[0].click();
-  assert.deepEqual(await p, { id: 'screen:0:0', comSom: false });
+  assert.deepEqual(await p, { id: 'screen:0:0', comSom: false, qualidade: '1080p30' });
 });
 
 test('cancelar enquanto carrega devolve null', async () => {
@@ -94,4 +97,39 @@ test('sem fontes mostra aviso e so deixa cancelar', async () => {
   assert.ok(document.querySelector('.seletor .vazio'));
   document.querySelector('.seletor .cancelar').click();
   assert.equal(await p, null);
+});
+
+test('mostra as quatro qualidades com a recebida marcada', () => {
+  abrirSeletor(FONTES, false, '720p60');
+  assert.deepEqual(botoesQualidade().map((b) => b.textContent), ['720p 30', '720p 60', '1080p 30', '1080p 60']);
+  assert.deepEqual(marcada(), ['720p 60']);
+  assert.equal(textoUpload(), 'Usa cerca de 4 Mbps de upload para cada amigo assistindo.');
+});
+
+test('sem qualidade ou com qualidade invalida marca 1080p 30', () => {
+  abrirSeletor(FONTES, false);
+  assert.deepEqual(marcada(), ['1080p 30']);
+  document.body.innerHTML = '';
+  abrirSeletor(FONTES, false, 'qualquer');
+  assert.deepEqual(marcada(), ['1080p 30']);
+});
+
+test('clicar numa qualidade troca a marcada e o texto de upload', () => {
+  abrirSeletor(FONTES, false);
+  botoesQualidade()[3].click();
+  assert.deepEqual(marcada(), ['1080p 60']);
+  assert.equal(textoUpload(), 'Usa cerca de 8 Mbps de upload para cada amigo assistindo.');
+});
+
+test('clicar numa qualidade nao fecha o seletor', () => {
+  abrirSeletor(FONTES, false);
+  botoesQualidade()[0].click();
+  assert.ok(modal());
+});
+
+test('a fonte clicada volta com a qualidade escolhida', async () => {
+  const p = abrirSeletor(FONTES, false);
+  botoesQualidade()[1].click();
+  opcoes()[0].click();
+  assert.deepEqual(await p, { id: 'screen:0:0', comSom: false, qualidade: '720p60' });
 });

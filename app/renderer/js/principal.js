@@ -5,7 +5,9 @@ import { Sinalizacao } from './sinalizacao.js';
 import { Mesh } from './mesh.js';
 import { ligarMicrofone, ligarCamera, capturarTela, somProprioExcluido, desligar } from './midia.js';
 import { abrirSeletor } from './seletor.js';
-import { Grade, escolherVisual } from './grade.js';
+import { Grade, escolherVisual, textoSelo } from './grade.js';
+import { obterQualidade } from './qualidade.js';
+import { ocultarAposInatividade } from './inatividade.js';
 import { textoAviso } from './avisos.js';
 import { conectarComEspera } from './servidor.js';
 
@@ -18,7 +20,11 @@ const telas = {
   sala: $('tela-sala'),
 };
 
-const grade = new Grade($('grade'));
+const grade = new Grade($('grade'), undefined, {
+  aoPedirTelaCheia: (id) => entrarTelaCheia(id),
+  aoSairTelaCheia: () => sairTelaCheia(),
+});
+const barraFlutuante = ocultarAposInatividade($('barra'));
 let sinalizacao = null;
 let mesh = null;
 let meuId = null;
@@ -164,7 +170,7 @@ function adicionarPessoa(id, apelido, local) {
       $('sons').append(sons[slot]);
     }
   }
-  pessoas.set(id, { estado: {}, trilhas: {}, sons, local });
+  pessoas.set(id, { estado: {}, trilhas: {}, sons, local, apelido });
   atualizarPessoa(id);
 }
 
@@ -175,6 +181,7 @@ function atualizarPessoa(id) {
   const trilhas = pessoa.local ? locais : pessoa.trilhas;
   grade.mostrarVideo(id, escolherVisual(estado, trilhas));
   grade.mostrarMicDesligado(id, !estado.microfone);
+  grade.mostrarSelo(id, textoSelo(pessoa.apelido, estado));
 }
 
 function removerPessoa(id) {
@@ -213,15 +220,17 @@ $('botao-camera').addEventListener('click', () => alternar('camera', ligarCamera
 async function ligarTela() {
   let escolha;
   try {
-    escolha = await abrirSeletor(window.screensquad.listarFontes(), somMarcado);
+    escolha = await abrirSeletor(window.screensquad.listarFontes(), somMarcado, localStorage.getItem('qualidade'));
   } catch {
     return avisar('sem_tela');
   }
   if (!escolha) return;
   somMarcado = escolha.comSom;
+  const qualidade = obterQualidade(escolha.qualidade).id;
+  localStorage.setItem('qualidade', qualidade);
   let captura;
   try {
-    captura = await capturarTela(escolha.id, escolha.comSom);
+    captura = await capturarTela(escolha.id, escolha.comSom, qualidade);
   } catch {
     return avisar('sem_tela');
   }
@@ -238,9 +247,10 @@ async function ligarTela() {
   captura.video.addEventListener('ended', () => {
     if (locais.tela === captura.video) desligarTela();
   });
+  await mesh.definirQualidadeTela(qualidade);
   await mesh.trocarTrilha('tela', locais.tela);
   await mesh.trocarTrilha('somTela', locais.somTela);
-  mesh.definirEstado({ tela: true });
+  mesh.definirEstado({ tela: true, qualidade });
   atualizarPessoa(meuId);
   atualizarBotoes();
 }
@@ -280,6 +290,37 @@ $('botao-copiar').addEventListener('click', async () => {
 
 $('botao-sair').addEventListener('click', () => sairDaSala());
 
+// ---------- tela cheia ----------
+// A grade decide o que aparece; aqui so liga a tela cheia do Windows e a
+// barra flutuante (a mesma barra de baixo, por cima da imagem).
+
+async function entrarTelaCheia(id) {
+  grade.entrarTelaCheia(id);
+  telas.sala.classList.add('tela-cheia');
+  barraFlutuante.mexeu();
+  try {
+    await telas.sala.requestFullscreen();
+  } catch {
+    // sem tela cheia do Windows: continua ocupando a janela inteira
+  }
+}
+
+function sairTelaCheia() {
+  if (grade.telaCheiaId !== null) grade.sairTelaCheia();
+  telas.sala.classList.remove('tela-cheia');
+  barraFlutuante.parar();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+
+$('botao-sair-tela-cheia').addEventListener('click', () => sairTelaCheia());
+// Esc ou o Windows tiraram a tela cheia
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && telas.sala.classList.contains('tela-cheia')) sairTelaCheia();
+});
+telas.sala.addEventListener('mousemove', () => {
+  if (telas.sala.classList.contains('tela-cheia')) barraFlutuante.mexeu();
+});
+
 function atualizarBotoes() {
   $('botao-microfone').setAttribute('aria-pressed', String(!!locais.microfone));
   $('botao-camera').setAttribute('aria-pressed', String(!!locais.camera));
@@ -287,6 +328,7 @@ function atualizarBotoes() {
 }
 
 function sairDaSala() {
+  sairTelaCheia();
   mesh?.fecharTudo();
   sinalizacao?.fechar();
   mesh = null;

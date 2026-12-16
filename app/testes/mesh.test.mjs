@@ -165,12 +165,61 @@ test('trocarTrilha com null desliga o slot', async () => {
   assert.equal(ultima().transceivers[0].sender.track, null);
 });
 
-test('trocarTrilha no slot tela limita maxFramerate a 30', async () => {
+test('trocarTrilha no slot tela usa a qualidade padrao 1080p 30', async () => {
   const { mesh } = novo();
   await mesh.conectarCom('b');
   await mesh.trocarTrilha('tela', trilhaFalsa('video'));
+  const p = ultima().transceivers[2].sender.parametros;
+  assert.equal(p.encodings[0].maxBitrate, 5000000);
+  assert.equal(p.encodings[0].maxFramerate, 30);
+});
+
+test('definirQualidadeTela antes de ligar a tela vale no envio', async () => {
+  const { mesh } = novo();
+  await mesh.conectarCom('b');
+  mesh.definirQualidadeTela('1080p60');
+  await mesh.trocarTrilha('tela', trilhaFalsa('video'));
+  const p = ultima().transceivers[2].sender.parametros;
+  assert.equal(p.encodings[0].maxBitrate, 8000000);
+  assert.equal(p.encodings[0].maxFramerate, 60);
+  assert.equal(p.degradationPreference, 'maintain-framerate');
+});
+
+test('definirQualidadeTela com a tela ligada reaplica no envio', async () => {
+  const { mesh } = novo();
+  await mesh.conectarCom('b');
+  await mesh.trocarTrilha('tela', trilhaFalsa('video'));
+  await mesh.definirQualidadeTela('720p30');
+  assert.equal(ultima().transceivers[2].sender.parametros.encodings[0].maxBitrate, 2500000);
+});
+
+test('definirQualidadeTela com id desconhecido usa o padrao', async () => {
+  const { mesh } = novo();
+  await mesh.conectarCom('b');
+  mesh.definirQualidadeTela('4k240');
+  await mesh.trocarTrilha('tela', trilhaFalsa('video'));
+  assert.equal(ultima().transceivers[2].sender.parametros.encodings[0].maxBitrate, 5000000);
+});
+
+test('conexao que fica connected com a tela ligada recebe os parametros de novo', async () => {
+  const { mesh } = novo();
+  await mesh.conectarCom('b');
+  mesh.definirQualidadeTela('1080p60');
+  await mesh.trocarTrilha('tela', trilhaFalsa('video'));
   const sender = ultima().transceivers[2].sender;
-  assert.equal(sender.parametros.encodings[0].maxFramerate, 30);
+  const antes = sender.parametrosAplicados.length;
+  ultima().mudarEstado('connected');
+  await esperar();
+  assert.equal(sender.parametrosAplicados.length, antes + 1);
+  assert.equal(sender.parametros.encodings[0].maxBitrate, 8000000);
+});
+
+test('conexao que fica connected sem tela ligada nao mexe nos parametros', async () => {
+  const { mesh } = novo();
+  await mesh.conectarCom('b');
+  ultima().mudarEstado('connected');
+  await esperar();
+  assert.equal(ultima().transceivers[2].sender.parametrosAplicados.length, 0);
 });
 
 test('trocarTrilha em outro slot nao mexe nos parametros', async () => {

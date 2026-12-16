@@ -77,13 +77,23 @@ test('capturarTela chama escolherFonte antes de getDisplayMedia', async () => {
   assert.deepEqual(chamadas, [['escolherFonte', 'screen:0:0', true], ['getDisplayMedia']]);
 });
 
-test('capturarTela pede no maximo 1920x1080 a 30 fps', async () => {
+test('capturarTela sem qualidade pede o padrao 1080p 30', async () => {
   instalarTelaFalsa();
   await capturarTela('screen:0:0', false);
   assert.deepEqual(pedidos.displayMedia[0].video, {
     width: { max: 1920 },
     height: { max: 1080 },
-    frameRate: { max: 30 },
+    frameRate: { ideal: 30, max: 30 },
+  });
+});
+
+test('capturarTela pede o tamanho e o fps da qualidade escolhida', async () => {
+  instalarTelaFalsa();
+  await capturarTela('screen:0:0', false, '720p60');
+  assert.deepEqual(pedidos.displayMedia[0].video, {
+    width: { max: 1280 },
+    height: { max: 720 },
+    frameRate: { ideal: 60, max: 60 },
   });
 });
 

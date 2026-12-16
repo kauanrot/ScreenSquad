@@ -137,6 +137,7 @@ classDiagram
     +remover(id)
     +trocarTrilha(slot, track)
     +definirEstado(estado)
+    +definirQualidadeTela(id)
     +definirIceServers(lista, soRelay)
     +fecharTudo()
     evento trilha / estado / removido
@@ -156,22 +157,42 @@ classDiagram
     +remover(id)
     +mostrarVideo(id, track)
     +mostrarMicDesligado(id, desligado)
+    +mostrarSelo(id, texto)
     +ampliar(id)
+    +entrarTelaCheia(id)
+    +sairTelaCheia()
+    aoPedirTelaCheia / aoSairTelaCheia
   }
   class escolherVisual {
     <<funcao em grade.js>>
     tela, senao camera, senao apelido
   }
+  class textoSelo {
+    <<funcao em grade.js>>
+    apelido e qualidade de quem compartilha
+  }
+  class qualidade {
+    <<qualidade.js>>
+    +QUALIDADES 720p30 a 1080p60
+    +obterQualidade(id)
+    +restricoesCaptura(q)
+    +aplicarParametros(parametros, q)
+    +textoUpload(q)
+  }
+  class inatividade {
+    <<inatividade.js>>
+    +ocultarAposInatividade(elemento) mexeu, parar
+  }
   class midia {
     <<midia.js>>
     +ligarMicrofone() track
     +ligarCamera() track
-    +capturarTela(id, comSom)
+    +capturarTela(id, comSom, qualidade)
     +desligar(track)
   }
   class seletor {
     <<seletor.js>>
-    +abrirSeletor(fontesOuPromessa, somMarcado) Promise
+    +abrirSeletor(fontesOuPromessa, somMarcado, qualidade) Promise
   }
   class preload {
     <<ponte window.screensquad>>
@@ -205,6 +226,11 @@ classDiagram
   principal --> seletor
   principal --> avisos
   principal --> escolherVisual
+  principal --> inatividade
+  Mesh ..> qualidade
+  midia ..> qualidade
+  seletor ..> qualidade
+  Grade ..> qualidade
   Mesh --> Sinalizacao : envia sinal
   Mesh "1" *-- "0..4" Par
   Mesh ..> ordenarCodecs
@@ -286,14 +312,15 @@ sequenceDiagram
 | `RTCPeerConnection({iceServers, iceTransportPolicy})` | Usa o STUN/TURN que veio no `entrou`; `relay` com `--so-turn` | `mesh.js` |
 | `RTCPeerConnection` | Uma conexao direta com cada amigo | `mesh.js` |
 | `addTransceiver` / `replaceTrack` | 4 canais fixos; liga/desliga sem renegociar | `mesh.js` |
-| `RTCRtpSender.setParameters` | Limita a tela a 30 fps | `mesh.js` |
+| `RTCRtpSender.setParameters` | `maxBitrate`, `maxFramerate` e `degradationPreference` da qualidade escolhida; reaplicado quando a conexao fica `connected` | `mesh.js`, `qualidade.js` |
 | `RTCRtpTransceiver.setCodecPreferences` | Prefere H264, que o Windows codifica na placa de video (VP8 por software pesa a CPU e sobe a resolucao devagar) | `mesh.js` |
 | `getDisplayMedia({audio: {restrictOwnAudio: true}})` | Tira do som do PC o que o proprio app toca (a voz dos amigos): sem eco | `midia.js` |
 | `getUserMedia` | Microfone (com cancelamento de eco) e camera | `midia.js` |
-| `getDisplayMedia` | Captura a tela (cai no handler do processo principal) | `midia.js` |
+| `getDisplayMedia` | Captura a tela no tamanho e fps da qualidade (cai no handler do processo principal) | `midia.js` |
 | `track.contentHint = 'motion'` | Avisa o codificador que e jogo, muito movimento | `midia.js` |
 | `track.onended` | Percebe quando a janela compartilhada fecha | `principal.js` |
-| `localStorage` | Guarda o apelido no PC | `principal.js` |
+| `localStorage` | Guarda o apelido e a ultima qualidade no PC | `principal.js` |
+| `requestFullscreen` / `fullscreenchange` | Tela cheia do Windows na sala; Esc volta | `principal.js` |
 | `navigator.clipboard` | Botao de copiar o codigo | `principal.js` |
 | `EventTarget` / `CustomEvent` | `Sinalizacao` e `Mesh` avisam o resto do app | `sinalizacao.js`, `mesh.js` |
 
@@ -310,7 +337,7 @@ sequenceDiagram
 | De | Mensagem | Quando |
 |---|---|---|
 | app | `criar{apelido}` / `entrar{codigo, apelido}` | Criar ou entrar numa sala |
-| app | `sinal{para, dados}` | Oferta, resposta, candidatos ICE e estado (mic/camera/tela) |
+| app | `sinal{para, dados}` | Oferta, resposta, candidatos ICE e estado (`microfone`, `camera`, `tela`, `qualidade`) |
 | app | `ping` | A cada 60 s, para nenhuma conexao ociosa ser derrubada no caminho |
 | servidor | `pong` | Resposta automatica ao `ping` (o app ignora) |
 | servidor | `entrou{codigo, id, participantes, iceServers}` | Entrou na sala |

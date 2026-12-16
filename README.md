@@ -2,7 +2,7 @@
 
 Programa para Windows para 2 a 5 amigos se verem e se ouvirem enquanto jogam, cada um na sua casa: tela (com som do PC), camera e microfone. Sem contas, sem chat, sem historico.
 
-Versao atual: **v0.2** — servidor na nuvem (Cloudflare) e instalador `.exe`. Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
+Versao atual: **v0.3** — tela cheia e escolha da qualidade da tela (servidor na nuvem e instalador `.exe` desde a v0.2). Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
 
 ## Instalar (para quem so vai usar)
 
@@ -15,7 +15,8 @@ Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica 
 ## Como usar
 
 - **Microfone** e **Camera** comecam desligados.
-- **Tela** abre o seletor de telas e janelas. A caixa **Incluir som do PC** manda o som do computador junto; o som do proprio ScreenSquad (a voz dos amigos) fica de fora, entao ninguem ouve eco da propria voz.
+- **Tela** abre o seletor de telas e janelas. Em **Qualidade**, escolha 720p ou 1080p, 30 ou 60 fps, antes de clicar na tela ou janela; embaixo aparece quanto de upload ela gasta por amigo assistindo. O app lembra a ultima escolha. A caixa **Incluir som do PC** manda o som do computador junto; no Windows 11 o som do proprio ScreenSquad (a voz dos amigos) fica de fora, entao ninguem ouve eco da propria voz.
+- **Tela cheia:** passe o mouse num quadro e clique no botao do canto. A imagem ocupa o monitor inteiro e os controles flutuam embaixo, sumindo depois de 3 segundos parado. **Esc** ou **Sair da tela cheia** volta.
 - **Clique num quadro** para ampliar; clique de novo para voltar para a grade.
 - **Sair** volta para o inicio. A sala some quando o ultimo sai.
 - Maximo de 5 pessoas por sala.
@@ -107,9 +108,11 @@ Configuracao em `server/wrangler.jsonc`. Para publicar (uma vez por conta):
 
 ## Limitacoes
 
+- **Som do PC no Windows 10:** o Windows 10 nao deixa tirar o som do proprio ScreenSquad da captura; quem compartilha com "Incluir som do PC" num Windows 10 faz os amigos ouvirem eco. Por enquanto, no Windows 10 deixe a caixa desmarcada.
+- **60 fps:** a captura da tela do Chromium pode entregar menos que 60 quadros por segundo (num PC de teste deu cerca de 48); 30 fps sai certinho.
 - **Reinicio do servidor:** se a Cloudflare reiniciar o servidor (por exemplo ao publicar uma versao nova), quem estiver numa sala cai e precisa entrar de novo com o mesmo codigo.
 - **Plano gratis da Cloudflare:** 100 mil requisicoes por dia, de sobra para um grupo de amigos.
 - **Sem atualizacao automatica:** versao nova, cada um baixa e instala de novo.
-- A tela vai em ate 1080p a 30 fps, perto de 2,5 Mbps para cada pessoa que assiste. Com 4 pessoas assistindo, sao ~10 Mbps de upload.
+- A tela vai em ate 1080p a 60 fps. Cada amigo assistindo recebe uma copia: em 1080p 60 sao ate 8 Mbps por amigo, entao com 4 assistindo chega a ~32 Mbps de upload. Se a internet nao aguentar, o WebRTC baixa a qualidade sozinho.
 - O video usa H.264, que o Windows codifica na placa de video. Num PC sem isso, cai para VP8 na CPU (imagem sobe de qualidade mais devagar).
 - Mensagens como `wgc_capturer_win.cc ... Failed to start capture` no terminal sao do Windows tentando tirar miniatura de janelas minimizadas; podem ser ignoradas.

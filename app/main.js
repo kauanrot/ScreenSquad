@@ -2,8 +2,15 @@
 // Regras ficam em modulos com teste (ver docs/arquitetura.md).
 
 const { app, BrowserWindow, desktopCapturer, ipcMain, session } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const { mapearFontes, criarHandlerTela } = require('./fontes.js');
+const { escolherServidor, lerOpcao } = require('./endereco.js');
+
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+const servidor = escolherServidor({ empacotado: app.isPackaged, argumentos: process.argv, config });
+// --so-turn: forca a conexao pelo TURN (para testar o TURN no mesmo PC)
+const soTurn = lerOpcao(process.argv, 'so-turn') !== null;
 
 // --perfil=2 da a segunda janela um perfil proprio (apelido separado),
 // para testar duas instancias no mesmo PC.
@@ -24,6 +31,7 @@ function criarJanela() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      additionalArguments: [`--servidor-escolhido=${servidor}`, ...(soTurn ? ['--so-turn'] : [])],
     },
   });
   janela.removeMenu();

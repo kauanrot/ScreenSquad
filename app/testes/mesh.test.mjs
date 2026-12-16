@@ -263,3 +263,33 @@ test('fecharTudo fecha todas as conexoes', async () => {
   assert.equal(pcC.fechada, true);
   await esperar();
 });
+
+test('sem definirIceServers usa o STUN padrao', async () => {
+  const { mesh } = novo();
+  await mesh.conectarCom('b');
+  assert.ok(ultima().config.iceServers[0].urls.toString().includes('stun:'));
+  assert.equal(ultima().config.iceTransportPolicy, undefined);
+});
+
+test('definirIceServers muda a config das proximas conexoes', async () => {
+  const { mesh } = novo();
+  mesh.definirIceServers([{ urls: 'turn:x', username: 'u', credential: 'c' }]);
+  await mesh.conectarCom('b');
+  assert.deepEqual(ultima().config.iceServers, [{ urls: 'turn:x', username: 'u', credential: 'c' }]);
+  assert.equal(ultima().config.iceTransportPolicy, undefined);
+});
+
+test('definirIceServers com soRelay forca o TURN', async () => {
+  const { mesh } = novo();
+  mesh.definirIceServers([{ urls: 'turn:x' }], true);
+  await mesh.conectarCom('b');
+  assert.equal(ultima().config.iceTransportPolicy, 'relay');
+});
+
+test('definirIceServers com lista vazia ou invalida mantem o padrao', async () => {
+  const { mesh } = novo();
+  mesh.definirIceServers([]);
+  mesh.definirIceServers(undefined);
+  await mesh.conectarCom('b');
+  assert.ok(ultima().config.iceServers[0].urls.toString().includes('stun:'));
+});

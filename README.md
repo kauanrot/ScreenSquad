@@ -2,51 +2,15 @@
 
 Programa para Windows para 2 a 5 amigos se verem e se ouvirem enquanto jogam, cada um na sua casa: tela (com som do PC), camera e microfone. Sem contas, sem chat, sem historico.
 
-Versao atual: **v0.1** — roda no seu PC (servidor local). Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
+Versao atual: **v0.2** — servidor na nuvem (Cloudflare) e instalador `.exe`. Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
 
-## Requisitos
+## Instalar (para quem so vai usar)
 
-- Windows 10 ou 11
-- Python 3.12 ou mais novo
-- Node.js 22 ou mais novo
+1. Baixe o `ScreenSquad-Setup-<versao>.exe` em [Releases](https://github.com/kauanrot/ScreenSquad/releases).
+2. Abra o arquivo. Como o instalador nao e assinado, o Windows mostra **"O Windows protegeu o computador"**: clique em **Mais informacoes** e depois em **Executar assim mesmo**.
+3. Abra o ScreenSquad pelo menu Iniciar, digite um apelido e crie ou entre numa sessao.
 
-## 1. Rodar o servidor
-
-O servidor so apresenta os apps uns aos outros (nenhum video passa por ele). Num terminal, na pasta `server`:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn sinalizacao.app:app --port 8000
-```
-
-As duas primeiras linhas so precisam rodar uma vez. Para conferir: abra `http://localhost:8000/` no navegador, deve aparecer `{"ok":true}`. Deixe esse terminal aberto.
-
-## 2. Rodar o app
-
-Em outro terminal, na pasta `app`:
-
-```powershell
-npm install
-npm start
-```
-
-`npm install` so precisa rodar uma vez. Na primeira abertura o app pede um apelido (fica salvo no PC).
-
-## 3. Testar com duas janelas no mesmo PC
-
-Com o servidor e a primeira janela abertos, abra um terceiro terminal na pasta `app`:
-
-```powershell
-npm run segunda
-```
-
-A segunda janela usa um perfil separado (outro apelido). Na janela 1, clique **Criar sessao** e copie o codigo; na janela 2, cole e clique **Entrar**. Uma terceira janela: `npx electron . --perfil=3`.
-
-Dicas:
-- **Use fone de ouvido.** Com as duas janelas no mesmo PC, o microfone de uma pega o som da outra e microfona.
-- **Webcam:** algumas webcams nao abrem em dois programas ao mesmo tempo. Ligue a camera so numa janela.
-- **F12** abre o DevTools de uma janela, para ver erros.
+Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica sempre no ar.
 
 ## Como usar
 
@@ -56,29 +20,96 @@ Dicas:
 - **Sair** volta para o inicio. A sala some quando o ultimo sai.
 - Maximo de 5 pessoas por sala.
 
-## Testes
+---
+
+## Desenvolvimento
+
+### Requisitos
+
+- Windows 10 ou 11
+- Node.js 22 ou mais novo
+
+### Rodar o servidor no seu PC
+
+O servidor e um Cloudflare Worker; o `wrangler dev` roda o mesmo servidor no seu PC, sem conta. Num terminal, na pasta `server` (`npm install` so na primeira vez):
+
+```powershell
+npm install
+npm run dev
+```
+
+Para conferir: abra `http://localhost:8787/`, deve aparecer `{"ok":true}`.
+
+### Rodar o app
+
+Em outro terminal, na pasta `app` (`npm install` so na primeira vez):
+
+```powershell
+npm install
+npm start
+```
+
+| Como abrir | Servidor que usa |
+|---|---|
+| `npm start` (em `app/`) | o do seu PC (`ws://localhost:8787/ws`) |
+| `npm run segunda` | o do seu PC, numa segunda janela com outro apelido |
+| `npm run nuvem` | o da nuvem (Cloudflare), rodando o app direto do codigo |
+| app instalado | o da nuvem; com `--local` no atalho, o do seu PC |
+
+Opcao de teste `--so-turn` (ex.: `npx electron . --nuvem --so-turn`): forca a conexao pelo TURN, para provar que o TURN funciona mesmo com as duas janelas no mesmo PC.
+
+Dicas:
+- **Use fone de ouvido** ao testar duas janelas no mesmo PC (o microfone de uma pega o som da outra).
+- **Webcam:** algumas nao abrem em dois programas ao mesmo tempo. Ligue a camera so numa janela.
+- **F12** abre o DevTools de uma janela.
+
+### Testes
 
 Toda funcao tem teste: quando algo quebrar, rode os testes e veja qual falhou.
 
 ```powershell
-cd server; .\.venv\Scripts\python.exe -m pytest
+cd server; npm test
 ```
 
 ```powershell
 cd app; npm test
 ```
 
-## Configuracao
+### Gerar o instalador
 
-O endereco do servidor fica em `app/config.json`:
+Em `app/`:
 
-```json
-{ "servidor": "ws://localhost:8000/ws" }
+```powershell
+npm run dist
 ```
 
-## Limitacoes da v0.1
+Sai em `app/dist/ScreenSquad-Setup-<versao>.exe`. A versao vem do `package.json`.
 
-- So funciona no mesmo PC ou na mesma rede: o servidor roda local e nao ha servidor TURN (amigos em outra casa ficam para a v0.2, com servidor hospedado e instalador `.exe`).
+### Servidor na nuvem (Cloudflare)
+
+Configuracao em `server/wrangler.jsonc`. Para publicar (uma vez por conta):
+
+1. Crie uma conta gratis na [Cloudflare](https://dash.cloudflare.com/sign-up).
+2. Na pasta `server`: `npx wrangler login` (abre o navegador para autorizar).
+3. `npm run deploy`. Na primeira vez a Cloudflare pede para escolher um subdominio `workers.dev`; o endereco fica `screensquad.<subdominio>.workers.dev`.
+4. Coloque `wss://screensquad.<subdominio>.workers.dev/ws` em `app/config.json`, no campo `servidor`, e gere o instalador de novo.
+
+**TURN:** no painel da Cloudflare, em Realtime > TURN, crie uma chave. Na pasta `server`, rode `npx wrangler secret put TURN_KEY_ID` e `npx wrangler secret put TURN_API_TOKEN` e cole cada valor quando pedir. Sem elas o servidor manda so STUN e o app continua funcionando, mas amigos atras de CGNAT podem nao conectar. As chaves ficam so na Cloudflare, nunca no repositorio.
+
+`app/config.json`:
+
+```json
+{
+  "servidor": "wss://screensquad.SEU-SUBDOMINIO.workers.dev/ws",
+  "servidorLocal": "ws://localhost:8787/ws"
+}
+```
+
+## Limitacoes
+
+- **Reinicio do servidor:** se a Cloudflare reiniciar o servidor (por exemplo ao publicar uma versao nova), quem estiver numa sala cai e precisa entrar de novo com o mesmo codigo.
+- **Plano gratis da Cloudflare:** 100 mil requisicoes por dia, de sobra para um grupo de amigos.
+- **Sem atualizacao automatica:** versao nova, cada um baixa e instala de novo.
 - A tela vai em ate 1080p a 30 fps, perto de 2,5 Mbps para cada pessoa que assiste. Com 4 pessoas assistindo, sao ~10 Mbps de upload.
 - O video usa H.264, que o Windows codifica na placa de video. Num PC sem isso, cai para VP8 na CPU (imagem sobe de qualidade mais devagar).
 - Mensagens como `wgc_capturer_win.cc ... Failed to start capture` no terminal sao do Windows tentando tirar miniatura de janelas minimizadas; podem ser ignoradas.

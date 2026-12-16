@@ -1,0 +1,13 @@
+// Servidor de sinalizacao do ScreenSquad na Cloudflare.
+// Local: npm run dev (ws://localhost:8787/ws). Publicar: npm run deploy.
+// Chaves do TURN: npx wrangler secret put TURN_KEY_ID / TURN_API_TOKEN
+{
+  "name": "screensquad",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-08",
+  "durable_objects": {
+    "bindings": [{ "name": "CENTRAL", "class_name": "Central" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Central"] }],
+  "observability": { "enabled": true }
+}

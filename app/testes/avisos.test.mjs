@@ -11,6 +11,8 @@ test('cada motivo tem o texto certo', () => {
   assert.equal(textoAviso('sem_microfone'), 'Nao foi possivel usar o microfone.');
   assert.equal(textoAviso('sem_camera'), 'Nao foi possivel usar a camera.');
   assert.equal(textoAviso('sem_tela'), 'Nao foi possivel compartilhar a tela.');
+  assert.equal(textoAviso('muitas_tentativas'), 'Muitas tentativas. Espere um minuto e tente de novo.');
+  assert.equal(textoAviso('servidor_acordando'), 'Conectando ao servidor, aguarde...');
 });
 
 test('motivo desconhecido tem texto generico', () => {

@@ -4,7 +4,7 @@ import { Sinalizacao } from '../renderer/js/sinalizacao.js';
 import { WebSocketFalso } from './falsos.mjs';
 
 function nova() {
-  return new Sinalizacao('ws://teste/ws', WebSocketFalso);
+  return new Sinalizacao('ws://teste/ws', WebSocketFalso, temporizadorFalso());
 }
 
 test('conectar resolve quando o socket abre', async () => {
@@ -97,4 +97,58 @@ test('fechamento depois de um erro do servidor nao dispara caiu', async () => {
   ws.cair();
   assert.equal(erro, 'codigo_invalido');
   assert.equal(caiu, false);
+});
+
+function temporizadorFalso() {
+  return {
+    funcao: null,
+    intervalo: null,
+    limpos: [],
+    setInterval(f, ms) {
+      this.funcao = f;
+      this.intervalo = ms;
+      return 7;
+    },
+    clearInterval(id) {
+      this.limpos.push(id);
+    },
+  };
+}
+
+test('manda ping a cada intervalo depois de abrir', async () => {
+  const relogio = temporizadorFalso();
+  const s = new Sinalizacao('ws://teste/ws', WebSocketFalso, relogio);
+  const p = s.conectar();
+  WebSocketFalso.ultimo().abrir();
+  await p;
+  assert.equal(relogio.intervalo, 60000);
+  relogio.funcao();
+  assert.deepEqual(JSON.parse(WebSocketFalso.ultimo().enviados.at(-1)), { tipo: 'ping' });
+});
+
+test('nao manda ping antes de abrir', () => {
+  const relogio = temporizadorFalso();
+  const s = new Sinalizacao('ws://teste/ws', WebSocketFalso, relogio);
+  s.conectar().catch(() => {});
+  assert.equal(relogio.funcao, null);
+});
+
+test('para o ping ao fechar', async () => {
+  const relogio = temporizadorFalso();
+  const s = new Sinalizacao('ws://teste/ws', WebSocketFalso, relogio);
+  const p = s.conectar();
+  WebSocketFalso.ultimo().abrir();
+  await p;
+  s.fechar();
+  assert.deepEqual(relogio.limpos, [7]);
+});
+
+test('para o ping quando a conexao cai', async () => {
+  const relogio = temporizadorFalso();
+  const s = new Sinalizacao('ws://teste/ws', WebSocketFalso, relogio);
+  const p = s.conectar();
+  WebSocketFalso.ultimo().abrir();
+  await p;
+  WebSocketFalso.ultimo().cair();
+  assert.deepEqual(relogio.limpos, [7]);
 });

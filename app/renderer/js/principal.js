@@ -7,8 +7,10 @@ import { ligarMicrofone, ligarCamera, capturarTela, somProprioExcluido, desligar
 import { abrirSeletor } from './seletor.js';
 import { Grade, escolherVisual } from './grade.js';
 import { textoAviso } from './avisos.js';
+import { conectarComEspera } from './servidor.js';
 
 const $ = (id) => document.getElementById(id);
+const { servidor, soTurn } = window.screensquad;
 
 const telas = {
   apelido: $('tela-apelido'),
@@ -33,12 +35,18 @@ function mostrar(nome) {
   for (const [chave, el] of Object.entries(telas)) el.hidden = chave !== nome;
 }
 
-function avisar(motivo) {
+// fixo: fica na tela ate esconderAviso() (ex.: esperando o servidor responder)
+function avisar(motivo, fixo = false) {
   const el = $('aviso');
   el.textContent = textoAviso(motivo);
   el.hidden = false;
   clearTimeout(temporizadorAviso);
-  temporizadorAviso = setTimeout(() => (el.hidden = true), 5000);
+  if (!fixo) temporizadorAviso = setTimeout(() => (el.hidden = true), 5000);
+}
+
+function esconderAviso() {
+  clearTimeout(temporizadorAviso);
+  $('aviso').hidden = true;
 }
 
 function irParaInicio() {
@@ -80,14 +88,17 @@ function travarInicio(travado) {
 async function iniciar(pedido) {
   if (sinalizacao) return; // ja conectando
   travarInicio(true);
-  sinalizacao = new Sinalizacao(window.screensquad.config.servidor);
+  sinalizacao = {}; // marca "conectando" para ignorar cliques repetidos
   try {
-    await sinalizacao.conectar();
+    sinalizacao = await conectarComEspera(() => new Sinalizacao(servidor), {
+      aoEsperar: () => avisar('servidor_acordando', true),
+    });
   } catch {
     sinalizacao = null;
     travarInicio(false);
     return avisar('servidor_fora');
   }
+  esconderAviso();
 
   mesh = new Mesh(sinalizacao);
 
@@ -97,6 +108,7 @@ async function iniciar(pedido) {
     codigoSala = codigo;
     $('codigo-sala').textContent = codigo;
     $('campo-codigo').value = '';
+    mesh.definirIceServers(e.detail.iceServers, soTurn);
     adicionarPessoa(id, localStorage.getItem('apelido'), true);
     for (const p of participantes) {
       adicionarPessoa(p.id, p.apelido, false);

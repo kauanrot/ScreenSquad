@@ -1,3 +1,4 @@
 {
-  "servidor": "ws://localhost:8000/ws"
+  "servidor": "wss://screensquad.kauanrotcs.workers.dev/ws",
+  "servidorLocal": "ws://localhost:8787/ws"
 }

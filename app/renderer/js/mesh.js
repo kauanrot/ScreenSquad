@@ -31,6 +31,14 @@ export class Mesh extends EventTarget {
     this.pares = new Map(); // id -> { pc, fila }
     this.trilhasLocais = { microfone: null, camera: null, tela: null, somTela: null };
     this.estado = { microfone: false, camera: false, tela: false };
+    this.config = CONFIG;
+  }
+
+  // Servidores STUN/TURN vindos do servidor no "entrou". soRelay forca o
+  // TURN (opcao --so-turn, para testar). Lista vazia mantem o STUN padrao.
+  definirIceServers(lista, soRelay = false) {
+    if (!Array.isArray(lista) || lista.length === 0) return;
+    this.config = soRelay ? { iceServers: lista, iceTransportPolicy: 'relay' } : { iceServers: lista };
   }
 
   async conectarCom(id) {
@@ -102,7 +110,7 @@ export class Mesh extends EventTarget {
   // --- interno ---
 
   _criarPar(id) {
-    const pc = this.criarConexao(CONFIG);
+    const pc = this.criarConexao(this.config);
     const par = { pc, fila: [] };
     this.pares.set(id, par);
 

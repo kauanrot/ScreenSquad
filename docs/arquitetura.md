@@ -1,10 +1,12 @@
-# ScreenSquad — arquitetura (v0.1)
+# ScreenSquad — arquitetura (v0.2)
 
-Como o projeto e montado por dentro: quem fala com quem, as classes e as APIs usadas em cada parte. Detalhes de implementacao no plano: `docs/superpowers/plans/2026-12-16-screensquad-v0.1.md`.
+Como o projeto e montado por dentro: quem fala com quem, as classes e as APIs usadas em cada parte. Detalhes de implementacao nos planos: `docs/superpowers/plans/2026-12-16-screensquad-v0.1.md` e `...-v0.2.md`.
 
 ## Visao geral
 
 O servidor so **apresenta** os apps um ao outro: repassa o codigo da sala, avisa quem entrou e saiu, e leva as mensagens que combinam a conexao. Video e audio vao **direto** de um PC para o outro (WebRTC). Nada de midia passa pelo servidor.
+
+Na v0.2 o servidor fica na **Cloudflare** (Workers + um Durable Object, plano gratis, `wss://`), sempre no ar. Quando a conexao direta entre duas casas nao fecha (CGNAT, firewall), o **TURN da Cloudflare** repassa a midia daquele par; o servidor gera credenciais temporarias para cada pessoa que entra.
 
 ```mermaid
 flowchart LR
@@ -16,30 +18,64 @@ flowchart LR
     B1["Processo principal<br/>main.js, fontes de tela"]
     B2["Interface<br/>telas, grade, WebRTC"]
   end
-  S["Servidor de sinalizacao<br/>FastAPI, salas em memoria"]
+  S["Servidor de sinalizacao na Cloudflare<br/>Worker + Durable Object Central"]
+  T["TURN da Cloudflare<br/>so quando o direto falha"]
+  C["API de TURN da Cloudflare"]
   A2 <== "video e audio (direto)" ==> B2
-  A2 <-. "WebSocket (so sinalizacao)" .-> S
-  B2 <-. "WebSocket (so sinalizacao)" .-> S
+  A2 <-. "wss (so sinalizacao)" .-> S
+  B2 <-. "wss (so sinalizacao)" .-> S
+  S -. "gera credenciais" .-> C
+  A2 <-. "repasse, se precisar" .-> T
+  B2 <-. "repasse, se precisar" .-> T
 ```
 
 ## Classes do servidor
 
-`Salas` e so logica (nao sabe nada de rede), por isso os testes cobrem toda a regra sem abrir socket.
+Toda a regra fica em modulos puros (`salas.js`, `limite.js`, `turn.js`, `protocolo.js`), testados sem rede. `index.js` so liga o `Protocolo` ao Cloudflare. O `Protocolo` nao guarda estado: a cada mensagem remonta as salas a partir das etiquetas das conexoes abertas (`serializeAttachment`), que sobrevivem quando o Durable Object hiberna.
 
 ```mermaid
 classDiagram
   direction LR
-  class app_py {
-    <<modulo app.py>>
-    +app FastAPI
-    +salas Salas
-    +conexoes dict id-WebSocket
-    +ws(websocket) rota /ws
-    -enviar(id, msg)
+  class index_js {
+    <<index.js, Worker>>
+    GET / ok
+    /ws para o Durable Object central
+  }
+  class Central {
+    <<Durable Object>>
+    acceptWebSocket, etiqueta ip
+    auto-resposta ping para pong
+    webSocketMessage / Close / Error
+  }
+  class Protocolo {
+    <<protocolo.js>>
+    +aoMensagem(conexao, texto)
+    +aoFechar(conexao)
+    conexoes() de fora
+  }
+  class funcoes_protocolo {
+    <<protocolo.js>>
+    +TAMANHO_APELIDO = 20
+    +TAMANHO_MAXIMO = 65536
+    +limparApelido(texto) str
+    +ipDoCliente(cabecalhos) str
+  }
+  class LimiteTentativas {
+    <<limite.js>>
+    10 codigos errados por IP em 60 s
+    +bloqueado(ip) bool
+    +registrarFalha(ip)
+  }
+  class turn {
+    <<turn.js>>
+    +STUN_PADRAO
+    +gerarIceServers(keyId, token, pedir) list
+    +filtrarPorta53(lista) list
+    +pedirCloudflare(keyId, token) obj
   }
   class Salas {
-    <<salas.py>>
-    -salas dict codigo-dict id-apelido
+    <<salas.js>>
+    +Salas.de(etiquetas) Salas
     +criar() str
     +entrar(codigo, id, apelido) list
     +sair(codigo, id)
@@ -47,22 +83,19 @@ classDiagram
     +existe(codigo) bool
   }
   class funcoes_salas {
-    <<salas.py>>
+    <<salas.js>>
     +LIMITE = 5
     +ALFABETO
-    +gerar_codigo() str
-    +normalizar_codigo(texto) str
+    +gerarCodigo() str
+    +normalizarCodigo(texto) str
   }
-  class CodigoInvalido {
-    <<Exception>>
-  }
-  class SalaCheia {
-    <<Exception>>
-  }
-  app_py --> Salas : usa
+  index_js --> Central : encaminha
+  Central --> Protocolo : usa
+  Protocolo --> Salas : remonta a cada mensagem
+  Protocolo --> LimiteTentativas : usa
+  Protocolo --> turn : obterIceServers
+  Protocolo ..> funcoes_protocolo
   Salas ..> funcoes_salas : usa
-  Salas ..> CodigoInvalido : levanta
-  Salas ..> SalaCheia : levanta
 ```
 
 ## Classes do app
@@ -80,8 +113,14 @@ classDiagram
     <<avisos.js>>
     +textoAviso(motivo) str
   }
+  class servidor {
+    <<servidor.js>>
+    +urlHttp(urlWs) str
+    +conectarComEspera(criar, opcoes) Promise
+  }
   class Sinalizacao {
     <<EventTarget>>
+    ping a cada 60 s enquanto aberta
     +conectar() Promise
     +enviar(msg)
     +fechar()
@@ -98,6 +137,7 @@ classDiagram
     +remover(id)
     +trocarTrilha(slot, track)
     +definirEstado(estado)
+    +definirIceServers(lista, soRelay)
     +fecharTudo()
     evento trilha / estado / removido
   }
@@ -135,7 +175,8 @@ classDiagram
   }
   class preload {
     <<ponte window.screensquad>>
-    +config
+    +servidor
+    +soTurn
     +listarFontes()
     +escolherFonte(id, comSom)
   }
@@ -144,6 +185,11 @@ classDiagram
     IPC listar-fontes
     IPC escolher-fonte
   }
+  class endereco {
+    <<endereco.js>>
+    +escolherServidor(empacotado, argumentos, config) str
+    +lerOpcao(argumentos, nome) str
+  }
   class fontes {
     <<fontes.js>>
     +mapearFontes(sources) list
@@ -151,6 +197,8 @@ classDiagram
     guardarFontes / escolher / aoPedirTela
   }
   principal --> Sinalizacao
+  principal --> servidor
+  servidor ..> Sinalizacao : cria e tenta de novo
   principal --> Mesh
   principal --> Grade
   principal --> midia
@@ -164,6 +212,8 @@ classDiagram
   principal ..> preload
   preload ..> main : IPC
   main --> fontes
+  main --> endereco
+  preload ..> endereco
 ```
 
 ## Alguem entrando numa sala
@@ -176,7 +226,7 @@ sequenceDiagram
   participant S as Servidor
   participant B as Bia (chegando)
   B->>S: entrar k7p2qx
-  S-->>B: entrou K7P-2QX, ja estao Ana
+  S-->>B: entrou K7P-2QX, ja estao Ana, iceServers (STUN + TURN)
   S-->>A: chegou Bia
   B->>S: sinal para Ana, oferta com 4 canais
   S-->>A: sinal de Bia, oferta
@@ -193,18 +243,21 @@ sequenceDiagram
 
 ## APIs usadas e onde
 
-### Servidor (Python)
+### Servidor (Cloudflare Workers)
 
-| API / biblioteca | Para que | Onde |
+| API | Para que | Onde |
 |---|---|---|
-| FastAPI | Cria o servidor e a rota `/ws` | `server/sinalizacao/app.py` |
-| WebSocket do FastAPI | Conexao aberta com cada app, repassa mensagens em tempo real | `app.py`, rota `/ws` |
-| uvicorn | Roda o servidor | linha de comando |
-| `secrets` | Sorteia o codigo da sala e o id de cada pessoa | `salas.py`, `app.py` |
-| `json` | Le e escreve as mensagens | `app.py` |
-| pytest + `TestClient` | Testa as salas e simula varios apps conectados | `server/tests/` |
-
-Rota HTTP comum so `GET /` → `{"ok": true}`, para conferir se o servidor esta no ar.
+| Worker `fetch(request, env)` | Rota `/` (ok) e `/ws` (manda para o Durable Object) | `server/src/index.js` |
+| Durable Object (`env.CENTRAL.getByName`) | Um objeto `Central` segura todas as conexoes | `index.js` |
+| `ctx.acceptWebSocket` + `webSocketMessage/Close/Error` | WebSockets com hibernacao: parado, nao gasta cota | `index.js` |
+| `serializeAttachment` / `deserializeAttachment` | Etiqueta de cada conexao (`ip`, `id`, `codigo`, `apelido`); as salas saem dela | `index.js`, `protocolo.js` |
+| `setWebSocketAutoResponse` | Responde o `ping` com `pong` sem acordar o objeto | `index.js` |
+| `crypto.getRandomValues` | Sorteia o codigo da sala e o id de cada pessoa | `salas.js`, `protocolo.js` |
+| `fetch` + `AbortSignal.timeout` | Pede credenciais TURN a Cloudflare (5 s no maximo) | `turn.js` |
+| `env.TURN_KEY_ID` / `env.TURN_API_TOKEN` | Segredos do Worker (`npx wrangler secret put`) | `index.js` |
+| `CF-Connecting-IP` | IP de quem conectou, para o limite de tentativas | `protocolo.js` |
+| wrangler | `npm run dev` (local, porta 8787) e `npm run deploy` | `server/wrangler.jsonc` |
+| `node --test` | Testa salas, limite, TURN e o protocolo com conexoes falsas | `server/testes/` |
 
 ### App — processo principal (`main.js`, `fontes.js`)
 
@@ -215,20 +268,22 @@ Rota HTTP comum so `GET /` → `{"ok": true}`, para conferir se o servidor esta 
 | `desktopCapturer.getSources` | Lista telas e janelas com miniatura para o seletor (leva ~3 s; a lista fica guardada para a captura) |
 | `session.setDisplayMediaRequestHandler` | Entrega a fonte escolhida quando a interface pede a tela; `audio: 'loopback'` para o som do PC |
 | `ipcMain.handle` | Recebe `listar-fontes` e `escolher-fonte` da interface |
+| `app.isPackaged` + `webPreferences.additionalArguments` | Decide o servidor (instalado: nuvem; `npm start`: local) e passa para a interface |
 
 ### App — ponte (`preload.js`)
 
 | API | Para que |
 |---|---|
-| `contextBridge` | Expoe so `config`, `listarFontes`, `escolherFonte`; a interface nao acessa o Node |
+| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`; a interface nao acessa o Node |
 | `ipcRenderer.invoke` | Leva os pedidos ao processo principal |
-| `fs` | Le o `config.json` com a URL do servidor |
+| `process.argv` | Le o servidor escolhido pelo `main.js` |
 
 ### App — interface (`renderer/js/`)
 
 | API do navegador | Para que | Onde |
 |---|---|---|
 | `WebSocket` | Fala com o servidor | `sinalizacao.js` |
+| `RTCPeerConnection({iceServers, iceTransportPolicy})` | Usa o STUN/TURN que veio no `entrou`; `relay` com `--so-turn` | `mesh.js` |
 | `RTCPeerConnection` | Uma conexao direta com cada amigo | `mesh.js` |
 | `addTransceiver` / `replaceTrack` | 4 canais fixos; liga/desliga sem renegociar | `mesh.js` |
 | `RTCRtpSender.setParameters` | Limita a tela a 30 fps | `mesh.js` |
@@ -242,9 +297,26 @@ Rota HTTP comum so `GET /` → `{"ok": true}`, para conferir se o servidor esta 
 | `navigator.clipboard` | Botao de copiar o codigo | `principal.js` |
 | `EventTarget` / `CustomEvent` | `Sinalizacao` e `Mesh` avisam o resto do app | `sinalizacao.js`, `mesh.js` |
 
-### Servico externo
+### Servicos externos
 
-STUN do Google (`stun:stun.l.google.com:19302`): cada PC descobre o proprio endereco publico para a conexao direta. Nao ve video nem audio. No mesmo PC quase nao e usado; na v0.2 (casas diferentes) passa a ser essencial.
+| Servico | Para que |
+|---|---|
+| Cloudflare Workers + Durable Objects (plano gratis) | Hospeda o servidor de sinalizacao, sempre no ar; publica com `npm run deploy` em `server/` |
+| STUN da Cloudflare e do Google | Cada PC descobre o proprio endereco publico para a conexao direta; nao ve video nem audio |
+| TURN da Cloudflare | Repassa a midia so dos pares que nao conseguem conexao direta; cota gratis de 1.000 GB/mes |
+
+## Mensagens (WebSocket `/ws`)
+
+| De | Mensagem | Quando |
+|---|---|---|
+| app | `criar{apelido}` / `entrar{codigo, apelido}` | Criar ou entrar numa sala |
+| app | `sinal{para, dados}` | Oferta, resposta, candidatos ICE e estado (mic/camera/tela) |
+| app | `ping` | A cada 60 s, para nenhuma conexao ociosa ser derrubada no caminho |
+| servidor | `pong` | Resposta automatica ao `ping` (o app ignora) |
+| servidor | `entrou{codigo, id, participantes, iceServers}` | Entrou na sala |
+| servidor | `chegou{id, apelido}` / `saiu{id}` | Alguem entrou ou saiu |
+| servidor | `sinal{de, dados}` | Repasse de um sinal |
+| servidor | `erro{motivo}` e fecha | `codigo_invalido`, `sala_cheia`, `apelido_invalido`, `muitas_tentativas` |
 
 ## Testes
 
@@ -252,7 +324,7 @@ Regra do projeto: **toda funcao tem teste**. Quando algo quebra, o teste aponta 
 
 | Parte | Ferramenta | Onde | Comando |
 |---|---|---|---|
-| Servidor | pytest | `server/tests/` | `.venv\Scripts\python -m pytest` (em `server/`) |
+| Servidor | `node --test` | `server/testes/` | `npm test` (em `server/`) |
 | App | `node --test` + happy-dom (DOM falso) | `app/testes/` | `npm test` (em `app/`) |
 
-Para testar sem camera, rede ou Electron de verdade, os modulos recebem as dependencias de fora (WebSocket, RTCPeerConnection, `navigator.mediaDevices`, `desktopCapturer`) e os testes passam versoes falsas. `main.js`, `preload.js` e `principal.js` so ligam pecas, sem regra propria; sao conferidos abrindo o app.
+Para testar sem camera, rede ou Electron de verdade, os modulos recebem as dependencias de fora (WebSocket, RTCPeerConnection, `navigator.mediaDevices`, `desktopCapturer`) e os testes passam versoes falsas. `main.js`, `preload.js`, `principal.js` e `server/src/index.js` so ligam pecas, sem regra propria; sao conferidos abrindo o app e com o `wrangler dev`.

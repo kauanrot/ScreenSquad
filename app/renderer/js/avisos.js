@@ -9,6 +9,8 @@ const TEXTOS = {
   sem_microfone: 'Nao foi possivel usar o microfone.',
   sem_camera: 'Nao foi possivel usar a camera.',
   sem_tela: 'Nao foi possivel compartilhar a tela.',
+  muitas_tentativas: 'Muitas tentativas. Espere um minuto e tente de novo.',
+  servidor_acordando: 'Conectando ao servidor, aguarde...',
 };
 
 export function textoAviso(motivo) {

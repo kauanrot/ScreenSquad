@@ -1,16 +1,44 @@
 {
   "name": "screensquad",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Compartilhar tela, camera e microfone entre amigos",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
     "segunda": "electron . --perfil=2",
-    "test": "node --test \"testes/*.test.mjs\""
+    "nuvem": "electron . --nuvem",
+    "test": "node --test \"testes/*.test.mjs\"",
+    "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
-    "electron": "^45.7.0"
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.kauanrot.screensquad",
+    "productName": "ScreenSquad",
+    "files": [
+      "main.js",
+      "preload.js",
+      "fontes.js",
+      "endereco.js",
+      "config.json",
+      "renderer/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "ScreenSquad-Setup-${version}.${ext}"
+    }
   }
 }

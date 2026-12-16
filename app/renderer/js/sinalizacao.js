@@ -1,13 +1,23 @@
 // Conversa com o servidor de sinalizacao por WebSocket.
 // Cada mensagem recebida vira um evento com o nome do seu "tipo"
 // (entrou, chegou, saiu, sinal, erro). Se a conexao cai sem ninguem
-// ter pedido, dispara "caiu".
+// ter pedido, dispara "caiu". Enquanto aberta, manda um "ping" periodico
+// para o servidor da nuvem (Render gratis) nao dormir no meio da sessao.
+
+const INTERVALO_PING = 60000;
+const relogioReal = {
+  setInterval: (f, ms) => setInterval(f, ms),
+  clearInterval: (id) => clearInterval(id),
+};
 
 export class Sinalizacao extends EventTarget {
-  constructor(url, ClasseWebSocket = globalThis.WebSocket) {
+  constructor(url, ClasseWebSocket = globalThis.WebSocket, temporizador = relogioReal, intervaloPing = INTERVALO_PING) {
     super();
     this.url = url;
     this.ClasseWebSocket = ClasseWebSocket;
+    this.temporizador = temporizador;
+    this.intervaloPing = intervaloPing;
+    this.ping = null;
     this.ws = null;
     this.fechamentoEsperado = false;
   }
@@ -20,6 +30,7 @@ export class Sinalizacao extends EventTarget {
 
       ws.addEventListener('open', () => {
         aberto = true;
+        this.ping = this.temporizador.setInterval(() => this.enviar({ tipo: 'ping' }), this.intervaloPing);
         resolver();
       });
 
@@ -41,6 +52,7 @@ export class Sinalizacao extends EventTarget {
       });
 
       ws.addEventListener('close', () => {
+        this._pararPing();
         if (!aberto) {
           rejeitar(new Error('servidor_fora'));
           return;
@@ -56,6 +68,13 @@ export class Sinalizacao extends EventTarget {
 
   fechar() {
     this.fechamentoEsperado = true;
+    this._pararPing();
     this.ws?.close();
+  }
+
+  _pararPing() {
+    if (this.ping === null) return;
+    this.temporizador.clearInterval(this.ping);
+    this.ping = null;
   }
 }

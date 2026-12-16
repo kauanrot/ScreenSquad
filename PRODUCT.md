@@ -20,5 +20,5 @@ Se uma ideia puxar o projeto nessa direcao, ela fica de fora.
 
 ## Versoes
 - **v0.1** — funciona no PC do usuario: servidor local, duas janelas do app se conectando com microfone, camera e tela (com som do PC).
-- **v0.2** — servidor hospedado (Render, gratis, WSS) e instalador `.exe` para testar com um amigo em outra casa.
-- **Depois** — destaque de quem fala, reconexao automatica, TURN, volume por pessoa, atalho global para mutar, icone na bandeja, push-to-talk.
+- **v0.2** — servidor hospedado na Cloudflare (Workers, gratis, WSS, sempre no ar), TURN da Cloudflare para conexoes entre casas e instalador `.exe` para testar com um amigo em outra casa.
+- **Depois** — destaque de quem fala, reconexao automatica, volume por pessoa, atalho global para mutar, icone na bandeja, push-to-talk.

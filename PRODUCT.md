@@ -33,4 +33,5 @@ Se uma ideia puxar o projeto nessa direcao, ela fica de fora.
     - **Destaque de quem fala** (feito: borda verde no quadro, `app/renderer/js/fala.js`): borda acesa no quadro de quem esta falando.
     - **Atualizacao automatica pelo GitHub Releases** (feito: `app/atualizacao.js`, com `electron-updater`; vale a partir da 0.4): ninguem precisa baixar o instalador de novo a cada versao.
     - **Reconexao automatica** (feito: `app/renderer/js/reconexao.js`; o servidor tira a conexao antiga e recria a sala se ela sumiu num reinicio): se a internet piscar, volta para a mesma sala sozinho.
+- **v0.4.1** (2026-12-22) — correcoes: conexao com um amigo que falha tenta de novo sozinha (tela preta so entre duas pessoas), microfone e camera nao ficam abertos ao sair, limite de criar/entrar no servidor.
 - **Depois** — icone na bandeja; resolver o eco do som do PC no Windows 10; TURN (a Cloudflare pede cartao cadastrado).

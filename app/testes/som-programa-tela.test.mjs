@@ -2,21 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { modoDoSom, emQuadros, criarSomDoPrograma } from '../renderer/js/som-programa.js';
 
-test('janela com som e Windows 11: so o som do programa', () => {
-  assert.equal(modoDoSom({ id: 'window:1:0', comSom: true }, true), 'programa');
+test('janela com som: so o som do programa, nunca o do PC', () => {
+  assert.equal(modoDoSom({ id: 'window:1:0', comSom: true }), 'programa');
 });
 
 test('tela inteira com som: som do PC', () => {
-  assert.equal(modoDoSom({ id: 'screen:0:0', comSom: true }, true), 'pc');
-});
-
-test('janela com som no Windows 10: som do PC', () => {
-  assert.equal(modoDoSom({ id: 'window:1:0', comSom: true }, false), 'pc');
+  assert.equal(modoDoSom({ id: 'screen:0:0', comSom: true }), 'pc');
 });
 
 test('sem som marcado: nenhum', () => {
-  assert.equal(modoDoSom({ id: 'window:1:0', comSom: false }, true), 'nenhum');
-  assert.equal(modoDoSom({ id: 'screen:0:0', comSom: false }, true), 'nenhum');
+  assert.equal(modoDoSom({ id: 'window:1:0', comSom: false }), 'nenhum');
+  assert.equal(modoDoSom({ id: 'screen:0:0', comSom: false }), 'nenhum');
 });
 
 test('bytes do processo principal viram floats (mesmo fora do alinhamento)', () => {

@@ -4,9 +4,10 @@
 // sai numa trilha de audio, enviada no canal "somTela" como o som do PC.
 
 // 'programa': so o som da janela escolhida; 'pc': som do PC inteiro; 'nenhum'
-export function modoDoSom({ id, comSom }, suportaPrograma) {
+// Janela nunca cai no som do PC: se nao der para separar, vai sem som e com aviso.
+export function modoDoSom({ id, comSom }) {
   if (!comSom) return 'nenhum';
-  return suportaPrograma && String(id).startsWith('window:') ? 'programa' : 'pc';
+  return String(id).startsWith('window:') ? 'programa' : 'pc';
 }
 
 // Uint8Array vindo do processo principal -> Float32Array (copia se desalinhado)

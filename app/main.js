@@ -17,7 +17,7 @@ const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), '
 const servidor = escolherServidor({ empacotado: app.isPackaged, argumentos: process.argv, config });
 // --so-turn: forca a conexao pelo TURN (para testar o TURN no mesmo PC)
 const soTurn = lerOpcao(process.argv, 'so-turn') !== null;
-// Som so do programa da janela compartilhada (Windows 11): nativo/som-programa.exe
+// Som so do programa da janela compartilhada (Windows 10 2004 ou mais novo): nativo/som-programa.exe
 const exeSomPrograma = app.isPackaged
   ? path.join(process.resourcesPath, 'som-programa.exe')
   : path.join(__dirname, 'nativo', 'som-programa.exe');
@@ -52,7 +52,6 @@ function criarJanela() {
       additionalArguments: [
         `--servidor-escolhido=${servidor}`,
         ...(soTurn ? ['--so-turn'] : []),
-        ...(somDoPrograma ? ['--som-programa'] : []),
       ],
     },
   });

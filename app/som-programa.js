@@ -2,10 +2,11 @@
 // Ao compartilhar uma janela com som, o app pega so o som do programa dono
 // dela (e dos filhos), e nao o do PC inteiro: sem a voz do Discord, sem
 // notificacoes. Quem captura e o nativo/som-programa.exe (captura de som por
-// processo do Windows, so a partir do build 20348 / Windows 11), que manda o
+// processo do Windows, a partir do Windows 10 2004), que manda o
 // som cru pelo stdout: float 32, 48000 Hz, estereo.
 
-const BUILD_MINIMO = 20348;
+// a Microsoft documenta 20348, mas funciona desde o 19041 (Windows 10 2004): e o limite que o OBS usa
+const BUILD_MINIMO = 19041;
 const BYTES_POR_QUADRO = 8; // 2 canais x 4 bytes
 
 // versao: os.release(), ex.: "10.0.26300"; existe: o capturador esta no lugar

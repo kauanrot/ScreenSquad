@@ -1,6 +1,6 @@
 // som-programa.exe <pid>
 // Captura so o som de um programa (e dos processos filhos dele), pela
-// captura de som por processo do Windows (Windows 10 build 20348 / Windows 11).
+// captura de som por processo do Windows (Windows 10 2004 ou mais novo).
 // Escreve no stdout o som cru: float 32 bits, 48000 Hz, estereo, intercalado.
 // Escreve "ok" no stderr quando a captura comeca. Para quando o stdin fecha
 // (o app fechou ou desligou a captura).

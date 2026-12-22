@@ -207,7 +207,7 @@ classDiagram
   }
   class seletor {
     <<seletor.js>>
-    +abrirSeletor(fontesOuPromessa, somMarcado, qualidade, somDoPrograma) Promise
+    +abrirSeletor(fontesOuPromessa, somMarcado, qualidade) Promise
   }
   class atalhos {
     <<atalhos.js>>
@@ -238,7 +238,7 @@ classDiagram
   }
   class somDoProgramaTela {
     <<renderer som-programa.js>>
-    +modoDoSom(escolha, suporta) programa / pc / nenhum
+    +modoDoSom(escolha) programa / pc / nenhum
     +emQuadros(bytes) / criarTocadorSom()
     +criarSomDoPrograma(ponte, criarTocador) ligar / desligar
   }
@@ -263,7 +263,7 @@ classDiagram
     +aoAtalho(funcao)
     +versaoPronta() / aoAtualizacaoPronta(funcao)
     +instalarAtualizacao()
-    +somDoPrograma / ligarSomPrograma(idFonte)
+    +ligarSomPrograma(idFonte)
     +desligarSomPrograma() / aoSomPrograma / aoFimSomPrograma
   }
   class main {
@@ -450,14 +450,14 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 
 | API do Windows | Para que |
 |---|---|
-| `ActivateAudioInterfaceAsync` com `AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK` | Captura o som de um processo e dos filhos dele (`PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE`); existe a partir do build 20348 (Windows 11) |
+| `ActivateAudioInterfaceAsync` com `AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK` | Captura o som de um processo e dos filhos dele (`PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE`); a Microsoft documenta o build 20348, mas funciona desde o 19041 (Windows 10 2004), o mesmo limite do OBS |
 | `IAudioClient` / `IAudioCaptureClient` | Le o som em pacotes de 20 ms, ja convertido para float 32, 48000 Hz, estereo (`AUTOCONVERTPCM`) |
 
 ### App — ponte (`preload.js`)
 
 | API | Para que |
 |---|---|
-| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`, `listarTelas`, `definirAtalhos`, `aoAtalho`, `somDoPrograma`, `ligarSomPrograma`, `desligarSomPrograma`, `aoSomPrograma`, `aoFimSomPrograma`, `versaoPronta`, `aoAtualizacaoPronta`, `instalarAtualizacao`; a interface nao acessa o Node |
+| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`, `listarTelas`, `definirAtalhos`, `aoAtalho`, `ligarSomPrograma`, `desligarSomPrograma`, `aoSomPrograma`, `aoFimSomPrograma`, `versaoPronta`, `aoAtualizacaoPronta`, `instalarAtualizacao`; a interface nao acessa o Node |
 | `ipcRenderer.invoke` / `send` / `on` | Leva os pedidos ao processo principal e traz os atalhos |
 | `process.argv` | Le o servidor escolhido pelo `main.js` |
 

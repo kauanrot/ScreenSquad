@@ -13,17 +13,17 @@ import {
 
 // --- quando da para pegar o som de um programa so ---
 
-test('captura por programa existe a partir do build 20348 do Windows', () => {
-  assert.equal(BUILD_MINIMO, 20348);
+test('captura por programa a partir do Windows 10 2004', () => {
+  assert.equal(BUILD_MINIMO, 19041);
 });
 
-test('Windows 11 com o capturador: suporta', () => {
+test('Windows 10 e 11 com o capturador: suporta', () => {
   assert.equal(suportaSomDoPrograma({ plataforma: 'win32', versao: '10.0.26300', existe: () => true }), true);
-  assert.equal(suportaSomDoPrograma({ plataforma: 'win32', versao: '10.0.20348', existe: () => true }), true);
+  assert.equal(suportaSomDoPrograma({ plataforma: 'win32', versao: '10.0.19045', existe: () => true }), true); // Windows 10 22H2
 });
 
-test('Windows 10 nao suporta (usa o som do PC)', () => {
-  assert.equal(suportaSomDoPrograma({ plataforma: 'win32', versao: '10.0.19045', existe: () => true }), false);
+test('Windows 10 antigo nao suporta', () => {
+  assert.equal(suportaSomDoPrograma({ plataforma: 'win32', versao: '10.0.18363', existe: () => true }), false);
 });
 
 test('sem o capturador compilado ou fora do Windows nao suporta', () => {

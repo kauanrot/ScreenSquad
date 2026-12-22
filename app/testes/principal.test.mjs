@@ -33,7 +33,7 @@ Object.defineProperty(navigator, 'mediaDevices', {
 let atalho;
 const nada = () => {};
 window.screensquad = {
-  servidor: 'ws://teste', soTurn: false, somDoPrograma: false,
+  servidor: 'ws://teste', soTurn: false,
   aoSomPrograma: nada, aoFimSomPrograma: nada, desligarSomPrograma: nada, compartilhandoTela: nada,
   definirAtalhos: nada, aoAtualizacaoPronta: nada, versaoPronta: async () => null,
   aoAtalho: (f) => (atalho = f),

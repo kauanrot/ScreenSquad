@@ -15,7 +15,7 @@ Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica 
 ## Como usar
 
 - **Microfone** e **Camera** comecam desligados.
-- **Tela** abre o seletor de telas e janelas. Em **Qualidade**, escolha 720p ou 1080p, 30 ou 60 fps, antes de clicar na tela ou janela; embaixo aparece quanto de upload ela gasta por amigo assistindo. O app lembra a ultima escolha. A caixa **Incluir som** manda o som junto. No Windows 11, ao escolher uma **janela** (um jogo, o navegador), vai so o som daquele programa: sem a voz do Discord, sem notificacoes. Na **tela inteira** (ou no Windows 10) vai o som do PC; no Windows 11 o som do proprio ScreenSquad (a voz dos amigos) fica de fora, entao ninguem ouve eco da propria voz.
+- **Tela** abre o seletor de telas e janelas. Em **Qualidade**, escolha 720p ou 1080p, 30 ou 60 fps, antes de clicar na tela ou janela; embaixo aparece quanto de upload ela gasta por amigo assistindo. O app lembra a ultima escolha. A caixa **Incluir som** manda o som junto. Ao escolher uma **janela** (um jogo, o navegador), vai so o som daquele programa: sem a voz do Discord, sem notificacoes (no navegador vao todas as abas dele, porque para o Windows ele e um programa so). Na **tela inteira** vai o som do PC; no Windows 11 o som do proprio ScreenSquad (a voz dos amigos) fica de fora, entao ninguem ouve eco da propria voz.
 - **Volume de cada amigo:** passe o mouse no quadro dele e clique no botao de volume (ao lado do de tela cheia). **Voz** e **Som da tela** vao de 0 a 100% e mudam so para voce. O volume fica salvo pelo apelido e vale de novo na proxima sala.
 - **Versao nova** baixa sozinha; ela entra quando voce fecha o app, ou na hora pelo botao **Reiniciar e atualizar** na tela inicial.
 - **Quem esta falando** fica com a borda do quadro acesa em verde, inclusive voce.
@@ -34,7 +34,7 @@ Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica 
 
 - Windows 10 ou 11
 - Node.js 22 ou mais novo
-- Para o som so do programa: Ferramentas de Build do Visual Studio com C++ (compila o `app/nativo/som-programa.exe` com `npm run nativo` em `app/`; o `npm run dist` ja compila sozinho). Sem ele o app funciona, so que a janela vai com o som do PC.
+- Para o som so do programa: Ferramentas de Build do Visual Studio com C++ (compila o `app/nativo/som-programa.exe` com `npm run nativo` em `app/`; o `npm run dist` ja compila sozinho). Sem ele o app funciona, so que a janela vai sem som.
 
 ### Rodar o servidor no seu PC
 
@@ -127,10 +127,10 @@ Configuracao em `server/wrangler.jsonc`. Para publicar (uma vez por conta):
 
 ## Limitacoes
 
-- **Som do PC no Windows 10:** o Windows 10 nao deixa tirar o som do proprio ScreenSquad da captura; quem compartilha com "Incluir som do PC" num Windows 10 faz os amigos ouvirem eco. Por enquanto, no Windows 10 deixe a caixa desmarcada.
+- **Som da tela inteira no Windows 10:** o Windows 10 nao deixa tirar o som do proprio ScreenSquad da captura; quem compartilha a tela inteira com som num Windows 10 faz os amigos ouvirem eco. No Windows 10, compartilhe a janela ou deixe a caixa desmarcada.
 - **60 fps:** a captura da tela do Chromium pode entregar menos que 60 quadros por segundo (num PC de teste deu cerca de 48); 30 fps sai certinho.
 - **Reinicio do servidor:** se a Cloudflare reiniciar o servidor (por exemplo ao publicar uma versao nova), o app volta sozinho para a mesma sala em cerca de 1 s; os amigos veem cada um sair e voltar.
-- **Som so do programa:** precisa do Windows 11; apps da Microsoft Store podem nao mandar som assim (a janela deles e de outro programa).
+- **Som so do programa:** precisa do Windows 10 2004 ou mais novo (sem isso a janela vai sem som, com aviso); apps da Microsoft Store podem nao mandar som assim (a janela deles e de outro programa).
 - **Plano gratis da Cloudflare:** 100 mil requisicoes por dia, de sobra para um grupo de amigos.
 - **"Sem conexao com este amigo" que nao passa:** a internet dos dois nao deixa conectar direto; precisa do TURN ligado (ver "Servidor na nuvem").
 - **Jogando e compartilhando:** enquanto voce compartilha a tela, o ScreenSquad pede ao Windows prioridade na placa de video (como o OBS faz). Sem isso, um jogo pesado derrubava a tela compartilhada para menos de 10 fps. O jogo perde um pouco de fps enquanto compartilha; ao parar, tudo volta ao normal. Jogo em tela cheia exclusiva pode capturar pior: prefira "janela sem bordas".

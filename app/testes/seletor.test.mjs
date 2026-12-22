@@ -136,9 +136,6 @@ test('a fonte clicada volta com a qualidade escolhida', async () => {
 
 test('caixa do som explica o que vai junto', () => {
   abrirSeletor(FONTES, false);
-  assert.equal(document.querySelector('.seletor .opcao-som').textContent.trim(), 'Incluir som do PC');
-  document.body.innerHTML = '';
-  abrirSeletor(FONTES, false, undefined, true);
   assert.equal(
     document.querySelector('.seletor .opcao-som').textContent.trim(),
     'Incluir som (janela: so o som do programa; tela inteira: som do PC)',

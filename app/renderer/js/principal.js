@@ -42,7 +42,7 @@ let reconectando = false;
 const locais = { microfone: null, camera: null, tela: null, somTela: null };
 let visita = 0; // muda ao sair da sala: o que ainda estava abrindo nao vale mais
 let somMarcado = true; // lembra a ultima escolha do "Incluir som"
-// janela com som no Windows 11: so o som do programa dela
+// janela com som: so o som do programa dela
 const somDoPrograma = criarSomDoPrograma({ ponte: window.screensquad });
 // id -> { estado, trilhas: { camera, tela }, sons: { microfone, somTela } }
 const pessoas = new Map();
@@ -289,7 +289,6 @@ async function ligarTela() {
       window.screensquad.listarFontes(),
       somMarcado,
       localStorage.getItem('qualidade'),
-      window.screensquad.somDoPrograma,
     );
   } catch {
     return avisar('sem_tela');
@@ -307,7 +306,7 @@ async function compartilhar(escolha) {
   localStorage.setItem('qualidade', qualidade);
   let captura;
   try {
-    const modo = modoDoSom(escolha, window.screensquad.somDoPrograma);
+    const modo = modoDoSom(escolha);
     captura = await capturarTela(escolha.id, modo === 'pc', qualidade);
     if (modo === 'programa') {
       captura.audio = await somDoPrograma.ligar(escolha.id);

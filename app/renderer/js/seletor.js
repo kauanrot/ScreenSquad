@@ -1,12 +1,11 @@
 // Seletor proprio de telas e janelas para compartilhar.
 // Devolve { id, comSom, qualidade } da fonte clicada, ou null se cancelar.
-// somDoPrograma: o PC pega o som so do programa da janela (Windows 11).
 // `fontes` pode ser a lista ou uma promessa dela: o seletor abre na hora
 // com "Carregando..." (listar as janelas do Windows leva alguns segundos).
 
 import { QUALIDADES, obterQualidade, textoUpload } from './qualidade.js';
 
-export function abrirSeletor(fontes, somMarcado, qualidadeInicial, somDoPrograma = false) {
+export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
   return new Promise((resolver, rejeitar) => {
     const fundo = document.createElement('div');
     fundo.className = 'seletor';
@@ -25,10 +24,7 @@ export function abrirSeletor(fontes, somMarcado, qualidadeInicial, somDoPrograma
     const som = document.createElement('input');
     som.type = 'checkbox';
     som.checked = !!somMarcado;
-    rotuloSom.append(
-      som,
-      somDoPrograma ? ' Incluir som (janela: so o som do programa; tela inteira: som do PC)' : ' Incluir som do PC',
-    );
+    rotuloSom.append(som, ' Incluir som (janela: so o som do programa; tela inteira: som do PC)');
 
     // linha de qualidade: escolher antes de clicar na fonte
     let qualidade = obterQualidade(qualidadeInicial).id;

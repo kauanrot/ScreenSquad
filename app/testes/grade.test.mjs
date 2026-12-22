@@ -256,6 +256,17 @@ test('mostrarSelo escreve e esconde o selo do quadro', () => {
   assert.equal(selo.hidden, true);
 });
 
+test('mostrarSemConexao liga e desliga o aviso no quadro', () => {
+  grade.adicionar('b', 'Bia', false);
+  const aviso = quadro('b').querySelector('.sem-conexao');
+  assert.equal(aviso.hidden, true);
+  grade.mostrarSemConexao('b', true);
+  assert.equal(aviso.hidden, false);
+  grade.mostrarSemConexao('b', false);
+  assert.equal(aviso.hidden, true);
+  grade.mostrarSemConexao('x', true); // quem nao existe nao quebra
+});
+
 test('mostrarSelo de quem nao existe nao quebra', () => {
   grade.mostrarSelo('x', 'nada');
 });

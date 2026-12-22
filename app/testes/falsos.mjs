@@ -45,8 +45,9 @@ export class WebSocketFalso extends EventTarget {
 }
 
 export function trilhaFalsa(kind = 'audio') {
-  return {
+  return Object.assign(new EventTarget(), {
     kind,
+    enabled: true,
     parada: false,
     contentHint: '',
     configuracoes: {},
@@ -56,7 +57,7 @@ export function trilhaFalsa(kind = 'audio') {
     getSettings() {
       return this.configuracoes;
     },
-  };
+  });
 }
 
 class SenderFalso {
@@ -125,6 +126,7 @@ export class ConexaoFalsa extends EventTarget {
     this.local = null;
     this.remota = null;
     this.candidatos = [];
+    this.ofertas = []; // opcoes de cada createOffer
     this.fechada = false;
     this.connectionState = 'new';
     ConexaoFalsa.instancias.push(this);
@@ -140,7 +142,8 @@ export class ConexaoFalsa extends EventTarget {
     return this.transceivers;
   }
 
-  async createOffer() {
+  async createOffer(opcoes) {
+    this.ofertas.push(opcoes ?? {});
     return { type: 'offer', sdp: 'oferta-falsa' };
   }
 

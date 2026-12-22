@@ -8,7 +8,7 @@ function limiteComRelogio() {
 }
 
 const falhar = (limite, ip, vezes) => {
-  for (let i = 0; i < vezes; i++) limite.registrarFalha(ip);
+  for (let i = 0; i < vezes; i++) limite.registrar(ip);
 };
 
 test('libera ate o maximo', () => {

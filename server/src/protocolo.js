@@ -76,6 +76,9 @@ export class Protocolo {
     const apelido = limparApelido(msg.apelido);
     if (!apelido) return this._recusar(conexao, 'apelido_invalido');
 
+    // conta toda tentativa, certa ou errada: cada uma gera uma credencial TURN
+    this.limite.registrar(ip);
+
     // busca antes de entrar: entre entrar na sala e receber o "entrou" nao
     // pode haver espera, senao outro participante ve alguem que ainda nao
     // sabe que esta na sala
@@ -95,10 +98,7 @@ export class Protocolo {
       anteriores = salas.entrar(alvo, id, apelido);
       codigo = normalizarCodigo(alvo);
     } catch (erro) {
-      if (erro instanceof CodigoInvalido) {
-        this.limite.registrarFalha(ip);
-        return this._recusar(conexao, 'codigo_invalido');
-      }
+      if (erro instanceof CodigoInvalido) return this._recusar(conexao, 'codigo_invalido');
       if (erro instanceof SalaCheia) return this._recusar(conexao, 'sala_cheia');
       throw erro;
     }

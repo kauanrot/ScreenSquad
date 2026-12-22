@@ -1,4 +1,4 @@
-# ScreenSquad — arquitetura (v0.2)
+# ScreenSquad — arquitetura (v0.4)
 
 Como o projeto e montado por dentro: quem fala com quem, as classes e as APIs usadas em cada parte. Detalhes de implementacao nos planos: `docs/superpowers/plans/2026-12-16-screensquad-v0.1.md` e `...-v0.2.md`.
 
@@ -63,9 +63,9 @@ classDiagram
   }
   class LimiteTentativas {
     <<limite.js>>
-    10 codigos errados por IP em 60 s
+    10 criar/entrar por IP em 60 s
     +bloqueado(ip) bool
-    +registrarFalha(ip)
+    +registrar(ip)
   }
   class turn {
     <<turn.js>>
@@ -79,9 +79,7 @@ classDiagram
     +Salas.de(etiquetas) Salas
     +criar() str
     +entrar(codigo, id, apelido) list
-    +sair(codigo, id)
     +participantes(codigo) list
-    +existe(codigo) bool
     +liberar(codigo, id) mantem a sala
     +recriar(codigo) bool
   }
@@ -146,7 +144,7 @@ classDiagram
     +definirIceServers(lista, soRelay)
     +niveisDeVoz() Map id-nivel
     +fecharTudo()
-    evento trilha / estado / removido
+    evento trilha / estado / conexao
   }
   class ordenarCodecs {
     <<funcao em mesh.js>>
@@ -155,6 +153,7 @@ classDiagram
   class Par {
     <<interno ao mesh.js>>
     pc RTCPeerConnection
+    ofereci: tenta de novo se falhar
     transceivers mic, camera, tela, somTela
     filaCandidatos
   }
@@ -166,6 +165,7 @@ classDiagram
     +mostrarSelo(id, texto)
     +mostrarVolume(id, volume)
     +mostrarFalando(id, falando)
+    +mostrarSemConexao(id, semConexao)
     aoMudarVolume(id, tipo, valor)
     +ampliar(id)
     +entrarTelaCheia(id)
@@ -198,6 +198,12 @@ classDiagram
     +ligarCamera() track
     +capturarTela(id, comSom, qualidade)
     +desligar(track)
+  }
+  class aparelhos {
+    <<aparelhos.js>>
+    +criarAparelhos(locais, visita, aoMudar, avisar) alternar
+    microfone e camera: ignora clique repetido
+    desliga o que abrir depois de sair da sala
   }
   class seletor {
     <<seletor.js>>
@@ -317,6 +323,7 @@ classDiagram
   principal --> Mesh
   principal --> Grade
   principal --> midia
+  principal --> aparelhos
   principal --> seletor
   principal --> avisos
   principal --> escolherVisual
@@ -395,6 +402,10 @@ sequenceDiagram
   A->>B: estado: microfone, camera e tela como estavam
 ```
 
+## Quando a conexao com um amigo falha
+
+O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou caiu (`connectionState` `failed`): so entre as duas a tela, a camera e a voz param. O quadro mostra "Sem conexao com este amigo. Tentando de novo..." e quem ofereceu (quem chegou por ultimo) manda uma oferta nova com `iceRestart` na mesma conexao. Cada tentativa leva uns 15 s; repete ate conectar ou alguem sair. Se a rede dos dois nunca deixa conectar direto, so o TURN resolve.
+
 ## APIs usadas e onde
 
 ### Servidor (Cloudflare Workers)
@@ -457,6 +468,7 @@ sequenceDiagram
 | `WebSocket` | Fala com o servidor | `sinalizacao.js` |
 | `RTCPeerConnection({iceServers, iceTransportPolicy})` | Usa o STUN/TURN que veio no `entrou`; `relay` com `--so-turn` | `mesh.js` |
 | `RTCPeerConnection` | Uma conexao direta com cada amigo | `mesh.js` |
+| `createOffer({iceRestart: true})` | Tenta de novo a conexao com um amigo que falhou, sem perder as trilhas | `mesh.js` |
 | `addTransceiver` / `replaceTrack` | 4 canais fixos; liga/desliga sem renegociar | `mesh.js` |
 | `RTCRtpSender.setParameters` | `maxBitrate`, `maxFramerate` e `degradationPreference` da qualidade escolhida; reaplicado quando a conexao fica `connected` | `mesh.js`, `qualidade.js` |
 | `RTCRtpTransceiver.setCodecPreferences` | Prefere H264, que o Windows codifica na placa de video (VP8 por software pesa a CPU e sobe a resolucao devagar) | `mesh.js` |
@@ -465,7 +477,7 @@ sequenceDiagram
 | `getUserMedia` | Microfone (com cancelamento de eco) e camera | `midia.js` |
 | `getDisplayMedia` | Captura a tela no tamanho e fps da qualidade (cai no handler do processo principal) | `midia.js` |
 | `track.contentHint = 'motion'` | Avisa o codificador que e jogo, muito movimento | `midia.js` |
-| `track.onended` | Percebe quando a janela compartilhada fecha | `principal.js` |
+| `track.onended` | Percebe quando a janela compartilhada fecha ou o microfone/camera e desconectado | `principal.js`, `aparelhos.js` |
 | `localStorage` | Guarda no PC o apelido, a ultima qualidade, os atalhos e o volume de cada amigo (pelo apelido) | `principal.js` |
 | `KeyboardEvent.code` / `MouseEvent.button` | O painel grava a tecla fisica (igual em qualquer layout) ou o botao lateral do mouse como codigo do Windows | `atalhos.js`, `painel-atalhos.js` |
 | `HTMLMediaElement.volume` | Volume da voz e do som da tela de cada amigo, so para quem ajusta (0 a 100%) | `principal.js`, `volume.js` |
@@ -509,4 +521,4 @@ Regra do projeto: **toda funcao tem teste**. Quando algo quebra, o teste aponta 
 | Servidor | `node --test` | `server/testes/` | `npm test` (em `server/`) |
 | App | `node --test` + happy-dom (DOM falso) | `app/testes/` | `npm test` (em `app/`) |
 
-Para testar sem camera, rede ou Electron de verdade, os modulos recebem as dependencias de fora (WebSocket, RTCPeerConnection, `navigator.mediaDevices`, `desktopCapturer`) e os testes passam versoes falsas. `main.js`, `preload.js`, `principal.js` e `server/src/index.js` so ligam pecas, sem regra propria; sao conferidos abrindo o app e com o `wrangler dev`.
+Para testar sem camera, rede ou Electron de verdade, os modulos recebem as dependencias de fora (WebSocket, RTCPeerConnection, `navigator.mediaDevices`, `desktopCapturer`) e os testes passam versoes falsas. `main.js`, `preload.js`, `principal.js` e `server/src/index.js` so ligam pecas, sem regra propria; sao conferidos abrindo o app e com o `wrangler dev`. `testes/principal.test.mjs` confere as ligacoes do microfone e da volta para a sala.

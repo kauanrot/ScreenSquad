@@ -285,15 +285,13 @@ test('definirEstado envia para todos os pares', async () => {
   }
 });
 
-test('remover fecha a conexao e dispara removido', async () => {
+test('remover fecha a conexao', async () => {
   const { mesh } = novo();
   await mesh.conectarCom('b');
   const pc = ultima();
-  let removido = null;
-  mesh.addEventListener('removido', (e) => (removido = e.detail.id));
   mesh.remover('b');
   assert.equal(pc.fechada, true);
-  assert.equal(removido, 'b');
+  assert.equal(mesh.pares.has('b'), false);
 });
 
 test('remover id desconhecido nao lanca', () => {
@@ -341,6 +339,35 @@ test('definirIceServers com lista vazia ou invalida mantem o padrao', async () =
   mesh.definirIceServers(undefined);
   await mesh.conectarCom('b');
   assert.ok(ultima().config.iceServers[0].urls.toString().includes('stun:'));
+});
+
+// --- conexao com um amigo falhou ---
+
+test('conexao que falha avisa e quem ofereceu tenta de novo, sem criar outra', async () => {
+  const { sinal, mesh } = novo();
+  const avisos = [];
+  mesh.addEventListener('conexao', (e) => avisos.push(e.detail));
+  await mesh.conectarCom('b');
+  const pc = ultima();
+  pc.mudarEstado('failed');
+  await esperar();
+  assert.deepEqual(pc.ofertas, [{}, { iceRestart: true }]);
+  assert.equal(sinal.sinaisPara('b').filter((m) => m.dados.descricao).length, 2);
+  pc.mudarEstado('connected');
+  assert.deepEqual(avisos, [{ id: 'b', falhou: true }, { id: 'b', falhou: false }]);
+  assert.equal(ultima(), pc);
+});
+
+test('quem respondeu espera a nova oferta e responde na mesma conexao', async () => {
+  const { sinal, mesh } = novo();
+  await mesh.receberSinal('b', { descricao: { type: 'offer', sdp: 'x' } });
+  const pc = ultima();
+  pc.mudarEstado('failed');
+  await esperar();
+  assert.equal(pc.ofertas.length, 0);
+  await mesh.receberSinal('b', { descricao: { type: 'offer', sdp: 'y' } });
+  assert.equal(ultima(), pc);
+  assert.deepEqual(sinal.sinaisPara('b').map((m) => m.dados.descricao.type), ['answer', 'answer']);
 });
 
 // --- nivel da voz de cada amigo (destaque de quem fala) ---

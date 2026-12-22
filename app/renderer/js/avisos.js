@@ -8,6 +8,8 @@ const TEXTOS = {
   conexao_caiu: 'A conexao com o servidor caiu.',
   sem_microfone: 'Nao foi possivel usar o microfone.',
   sem_camera: 'Nao foi possivel usar a camera.',
+  microfone_desconectado: 'O microfone foi desconectado.',
+  camera_desconectado: 'A camera foi desconectada.',
   sem_tela: 'Nao foi possivel compartilhar a tela.',
   sem_som_programa: 'Nao deu para pegar o som do programa; a tela vai sem som.',
   muitas_tentativas: 'Muitas tentativas. Espere um minuto e tente de novo.',

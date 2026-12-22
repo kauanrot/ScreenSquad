@@ -5,7 +5,8 @@
 // (replaceTrack): nunca precisa renegociar a conexao.
 //
 // Quem acabou de chegar oferece (conectarCom); quem ja estava responde
-// (receberSinal). Assim os dois lados nunca oferecem ao mesmo tempo.
+// (receberSinal). Assim os dois lados nunca oferecem ao mesmo tempo. Se a
+// conexao falhar, quem ofereceu oferece de novo, ate voltar.
 
 import { QUALIDADE_PADRAO, obterQualidade, aplicarParametros } from './qualidade.js';
 
@@ -29,7 +30,7 @@ export class Mesh extends EventTarget {
     this.sinalizacao = sinalizacao;
     this.criarConexao = criarConexao;
     this.obterCodecs = obterCodecs;
-    this.pares = new Map(); // id -> { pc, fila }
+    this.pares = new Map(); // id -> { pc, fila, ofereci }
     this.trilhasLocais = { microfone: null, camera: null, tela: null, somTela: null };
     this.estado = { microfone: false, camera: false, tela: false };
     this.config = CONFIG;
@@ -45,11 +46,11 @@ export class Mesh extends EventTarget {
 
   async conectarCom(id) {
     const par = this._criarPar(id);
+    par.ofereci = true;
     for (const tipo of TIPOS) par.pc.addTransceiver(tipo, { direction: 'sendrecv' });
     this._preferirCodecs(par);
     await this._aplicarTodas(par);
-    await par.pc.setLocalDescription(await par.pc.createOffer());
-    this._sinal(id, { descricao: par.pc.localDescription });
+    await this._oferecer(id, par);
   }
 
   async receberSinal(de, dados) {
@@ -91,7 +92,6 @@ export class Mesh extends EventTarget {
     if (!par) return;
     par.pc.close();
     this.pares.delete(id);
-    this.dispatchEvent(new CustomEvent('removido', { detail: { id } }));
   }
 
   async trocarTrilha(slot, track) {
@@ -130,7 +130,7 @@ export class Mesh extends EventTarget {
 
   _criarPar(id) {
     const pc = this.criarConexao(this.config);
-    const par = { pc, fila: [] };
+    const par = { pc, fila: [], ofereci: false };
     this.pares.set(id, par);
 
     pc.addEventListener('icecandidate', (e) => {
@@ -144,6 +144,12 @@ export class Mesh extends EventTarget {
     });
 
     pc.addEventListener('connectionstatechange', () => {
+      const falhou = pc.connectionState === 'failed';
+      if (falhou || pc.connectionState === 'connected') {
+        this.dispatchEvent(new CustomEvent('conexao', { detail: { id, falhou } }));
+      }
+      // cada nova tentativa leva uns 15 s para falhar, entao isto nao dispara em rajada
+      if (falhou && par.ofereci) this._oferecer(id, par, { iceRestart: true }).catch(() => {}); // fechou no meio
       // resolve quem entra atrasado: ja ve o que esta ligado
       if (pc.connectionState === 'connected') {
         this._sinal(id, { estado: this.estado });
@@ -152,6 +158,11 @@ export class Mesh extends EventTarget {
     });
 
     return par;
+  }
+
+  async _oferecer(id, par, opcoes) {
+    await par.pc.setLocalDescription(await par.pc.createOffer(opcoes));
+    this._sinal(id, { descricao: par.pc.localDescription });
   }
 
   _preferirCodecs(par) {

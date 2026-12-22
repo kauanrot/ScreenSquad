@@ -51,13 +51,6 @@ export class Salas {
     return anteriores;
   }
 
-  sair(codigo, id) {
-    const sala = this.salas.get(codigo);
-    if (!sala) return;
-    sala.delete(id);
-    if (sala.size === 0) this.salas.delete(codigo);
-  }
-
   // Devolve a sala com o mesmo codigo para quem esta voltando depois de o
   // servidor reiniciar (as salas sumiram junto com as conexoes). false se o
   // codigo nem tem o formato de um codigo.
@@ -77,9 +70,5 @@ export class Salas {
   participantes(codigo) {
     const sala = this.salas.get(normalizarCodigo(codigo)) ?? new Map();
     return [...sala].map(([id, apelido]) => ({ id, apelido }));
-  }
-
-  existe(codigo) {
-    return this.salas.has(normalizarCodigo(codigo));
   }
 }

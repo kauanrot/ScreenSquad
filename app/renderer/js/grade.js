@@ -79,7 +79,12 @@ export class Grade {
       this.aoPedirTelaCheia(id);
     });
 
-    quadro.append(video, inicial, rodape, selo, botaoTelaCheia);
+    const semConexao = document.createElement('div');
+    semConexao.className = 'sem-conexao';
+    semConexao.textContent = 'Sem conexao com este amigo. Tentando de novo...';
+    semConexao.hidden = true;
+
+    quadro.append(video, inicial, rodape, selo, semConexao, botaoTelaCheia);
     if (!local) this._criarVolume(id, quadro);
     quadro.title = 'Clique para ampliar';
     // clicar amplia; clicar no ampliado volta para a grade (menos em tela cheia)
@@ -173,6 +178,11 @@ export class Grade {
   // borda acesa enquanto a pessoa fala
   mostrarFalando(id, falando) {
     this.quadros.get(id)?.quadro.classList.toggle('falando', falando);
+  }
+
+  mostrarSemConexao(id, semConexao) {
+    const q = this.quadros.get(id);
+    if (q) q.quadro.querySelector('.sem-conexao').hidden = !semConexao;
   }
 
   mostrarVolume(id, volume) {

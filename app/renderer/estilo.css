@@ -222,6 +222,22 @@ input:focus { outline: 2px solid var(--destaque); outline-offset: -1px; }
 
 button:disabled, input:disabled { opacity: 0.5; cursor: default; }
 
+/* conexao direta com o amigo falhou: por cima do video parado */
+.sem-conexao {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 90%;
+  padding: 8px 14px;
+  background: rgba(16, 18, 22, 0.92);
+  border: 1px solid var(--perigo);
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: center;
+}
+.sem-conexao[hidden] { display: none; }
+
 /* ---------- selo e botao de tela cheia no quadro ---------- */
 
 .selo {

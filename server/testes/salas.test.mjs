@@ -43,27 +43,6 @@ test('sala cheia', () => {
   assert.equal(salas.participantes(codigo).length, 5);
 });
 
-test('ultimo sair apaga a sala', () => {
-  const salas = new Salas();
-  const codigo = salas.criar();
-  salas.entrar(codigo, 'a', 'Ana');
-  salas.entrar(codigo, 'b', 'Bia');
-  salas.sair(codigo, 'a');
-  salas.sair(codigo, 'b');
-  assert.equal(salas.existe(codigo), false);
-  assert.throws(() => salas.entrar(codigo, 'c', 'Caio'), CodigoInvalido);
-});
-
-test('sair de um mantem a sala', () => {
-  const salas = new Salas();
-  const codigo = salas.criar();
-  salas.entrar(codigo, 'a', 'Ana');
-  salas.entrar(codigo, 'b', 'Bia');
-  salas.sair(codigo, 'a');
-  assert.equal(salas.existe(codigo), true);
-  assert.deepEqual(salas.participantes(codigo), [{ id: 'b', apelido: 'Bia' }]);
-});
-
 test('codigos sao unicos', () => {
   const salas = new Salas();
   const codigos = new Set(Array.from({ length: 100 }, () => salas.criar()));
@@ -87,8 +66,8 @@ test('Salas.de remonta as salas na ordem de chegada', () => {
     { id: 'a', apelido: 'Ana' },
     { id: 'b', apelido: 'Bia' },
   ]);
-  assert.equal(salas.existe('zzz222'), true);
-  assert.equal(salas.existe('AAA-AAA'), false);
+  assert.equal(salas.salas.has('ZZZ-222'), true);
+  assert.equal(salas.salas.has('AAA-AAA'), false);
 });
 
 test('liberar tira a pessoa mas mantem a sala, mesmo vazia (para quem volta)', () => {
@@ -96,7 +75,7 @@ test('liberar tira a pessoa mas mantem a sala, mesmo vazia (para quem volta)', (
   const codigo = salas.criar();
   salas.entrar(codigo, 'a', 'Ana');
   salas.liberar(codigo, 'a');
-  assert.equal(salas.existe(codigo), true);
+  assert.equal(salas.salas.has(codigo), true);
   assert.deepEqual(salas.participantes(codigo), []);
   assert.deepEqual(salas.entrar(codigo, 'a2', 'Ana'), []);
 });
@@ -123,7 +102,7 @@ test('sala cheia com quem voltou continua recusando um sexto', () => {
 test('recriar devolve a sala com o mesmo codigo (servidor reiniciou)', () => {
   const salas = new Salas();
   assert.equal(salas.recriar('k7p-2qx'), true);
-  assert.equal(salas.existe('K7P-2QX'), true);
+  assert.equal(salas.salas.has('K7P-2QX'), true);
   assert.deepEqual(salas.entrar('K7P-2QX', 'a', 'Ana'), []);
 });
 

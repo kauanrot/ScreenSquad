@@ -407,3 +407,24 @@ test('voltando com codigo fora do formato continua invalido', async () => {
   await c.mandar({ tipo: 'entrar', codigo: 'XXXX', apelido: 'Ana', voltando: { id: 'a', chave: 'b' } });
   assert.deepEqual(c.ultima(), { tipo: 'erro', motivo: 'codigo_invalido' });
 });
+
+test('voltando inventado nao escapa do limite', async () => {
+  const { conectar } = mundo();
+  const tentar = async () => {
+    const c = conectar();
+    await c.mandar({ tipo: 'entrar', codigo: 'K7P-2QX', apelido: 'X', voltando: { id: 'x', chave: 'x' } });
+    const m = c.ultima();
+    c.fechar();
+    return m;
+  };
+  for (let i = 0; i < 10; i++) assert.equal((await tentar()).tipo, 'entrou');
+  assert.equal((await tentar()).motivo, 'muitas_tentativas');
+});
+
+test('criar salas sem parar bloqueia e nao gera mais credencial TURN', async () => {
+  let geradas = 0;
+  const { conectar } = mundo({ obterIceServers: async () => (geradas++, STUN_PADRAO) });
+  for (let i = 0; i < 10; i++) assert.equal((await criar(conectar())).tipo, 'entrou');
+  assert.equal((await criar(conectar())).motivo, 'muitas_tentativas');
+  assert.equal(geradas, 10);
+});

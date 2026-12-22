@@ -5,7 +5,7 @@
 // so STUN: a sala funciona, so sem o repasse para conexoes dificeis.
 
 export const STUN_PADRAO = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
-const TTL = 86400; // segundos de validade das credenciais
+const TTL = 43200; // 12 h: a conexao repassada cai quando a credencial vence, entao cobre uma noite de jogo
 const PORTA_53 = /:53(\?|$)/;
 
 export async function pedirCloudflare(keyId, token) {

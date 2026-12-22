@@ -132,7 +132,7 @@ Configuracao em `server/wrangler.jsonc`. Para publicar (uma vez por conta):
 - **Reinicio do servidor:** se a Cloudflare reiniciar o servidor (por exemplo ao publicar uma versao nova), o app volta sozinho para a mesma sala em cerca de 1 s; os amigos veem cada um sair e voltar.
 - **Som so do programa:** precisa do Windows 11; apps da Microsoft Store podem nao mandar som assim (a janela deles e de outro programa).
 - **Plano gratis da Cloudflare:** 100 mil requisicoes por dia, de sobra para um grupo de amigos.
-- **Sem atualizacao automatica:** versao nova, cada um baixa e instala de novo.
+- **"Sem conexao com este amigo" que nao passa:** a internet dos dois nao deixa conectar direto; precisa do TURN ligado (ver "Servidor na nuvem").
 - **Jogando e compartilhando:** enquanto voce compartilha a tela, o ScreenSquad pede ao Windows prioridade na placa de video (como o OBS faz). Sem isso, um jogo pesado derrubava a tela compartilhada para menos de 10 fps. O jogo perde um pouco de fps enquanto compartilha; ao parar, tudo volta ao normal. Jogo em tela cheia exclusiva pode capturar pior: prefira "janela sem bordas".
 - A tela vai em ate 1080p a 60 fps. Cada amigo assistindo recebe uma copia: em 1080p 60 sao ate 8 Mbps por amigo, entao com 4 assistindo chega a ~32 Mbps de upload. Se a internet nao aguentar, o WebRTC baixa a qualidade sozinho.
 - O video usa H.264, que o Windows codifica na placa de video. Num PC sem isso, cai para VP8 na CPU (imagem sobe de qualidade mais devagar).

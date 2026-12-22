@@ -3,6 +3,7 @@
 
 import { Sinalizacao } from './sinalizacao.js';
 import { Mesh, SLOTS } from './mesh.js';
+import { criarAparelhos } from './aparelhos.js';
 import { ligarMicrofone, ligarCamera, capturarTela, somProprioExcluido, desligar } from './midia.js';
 import { abrirSeletor } from './seletor.js';
 import { Grade, escolherVisual, textoSelo } from './grade.js';
@@ -39,6 +40,7 @@ let codigoSala = null;
 let minhaChave = null; // o servidor da ao entrar; prova quem eu era se a conexao cair
 let reconectando = false;
 const locais = { microfone: null, camera: null, tela: null, somTela: null };
+let visita = 0; // muda ao sair da sala: o que ainda estava abrindo nao vale mais
 let somMarcado = true; // lembra a ultima escolha do "Incluir som"
 // janela com som no Windows 11: so o som do programa dela
 const somDoPrograma = criarSomDoPrograma({ ponte: window.screensquad });
@@ -197,6 +199,7 @@ async function iniciar(pedido, volta = false) {
     else pessoa.trilhas[slot] = track;
     atualizarPessoa(id);
   });
+  mesh.addEventListener('conexao', (e) => grade.mostrarSemConexao(e.detail.id, e.detail.falhou));
   mesh.addEventListener('estado', (e) => {
     const pessoa = pessoas.get(e.detail.id);
     if (!pessoa) return;
@@ -261,25 +264,19 @@ function removerPessoa(id) {
 
 // ---------- controles ----------
 
-// Liga ou desliga microfone/camera: pega a trilha, troca no mesh, avisa os outros.
-async function alternar(slot, ligar, motivoErro) {
-  if (!mesh) return; // voltando para a sala depois de uma queda
-  if (locais[slot]) {
-    await mesh.trocarTrilha(slot, null);
-    desligar(locais[slot]);
-    locais[slot] = null;
-  } else {
-    try {
-      locais[slot] = await ligar();
-    } catch {
-      return avisar(motivoErro);
-    }
-    await mesh.trocarTrilha(slot, locais[slot]);
-  }
-  mesh.definirEstado({ [slot]: !!locais[slot] });
-  atualizarPessoa(meuId);
-  atualizarBotoes();
-}
+// Microfone e camera. Sem mesh (voltando para a sala) so a trilha local muda:
+// o "entrou" manda tudo de novo aos amigos.
+const { alternar } = criarAparelhos({
+  locais,
+  visita: () => visita,
+  avisar,
+  aoMudar: async (slot) => {
+    await mesh?.trocarTrilha(slot, locais[slot]);
+    mesh?.definirEstado({ [slot]: !!locais[slot] });
+    atualizarPessoa(meuId);
+    atualizarBotoes();
+  },
+});
 
 $('botao-microfone').addEventListener('click', () => alternarMicrofone());
 $('botao-camera').addEventListener('click', () => alternar('camera', ligarCamera, 'sem_camera'));
@@ -303,6 +300,8 @@ async function ligarTela() {
 
 // Captura a fonte escolhida (no seletor ou pelo atalho) e manda para todos.
 async function compartilhar(escolha) {
+  if (!codigoSala) return; // saiu da sala com o seletor aberto
+  const minha = visita;
   somMarcado = escolha.comSom;
   const qualidade = obterQualidade(escolha.qualidade).id;
   localStorage.setItem('qualidade', qualidade);
@@ -319,8 +318,8 @@ async function compartilhar(escolha) {
     somDoPrograma.desligar();
     return avisar('sem_tela');
   }
-  if (!mesh) {
-    // saiu da sala enquanto escolhia
+  if (visita !== minha) {
+    // saiu da sala enquanto a captura abria
     desligar(captura.video);
     desligar(captura.audio);
     somDoPrograma.desligar();
@@ -334,10 +333,10 @@ async function compartilhar(escolha) {
   captura.video.addEventListener('ended', () => {
     if (locais.tela === captura.video) desligarTela();
   });
-  await mesh.definirQualidadeTela(qualidade);
-  await mesh.trocarTrilha('tela', locais.tela);
-  await mesh.trocarTrilha('somTela', locais.somTela);
-  mesh.definirEstado({ tela: true, qualidade });
+  await mesh?.definirQualidadeTela(qualidade);
+  await mesh?.trocarTrilha('tela', locais.tela);
+  await mesh?.trocarTrilha('somTela', locais.somTela);
+  mesh?.definirEstado({ tela: !!locais.tela, qualidade });
   atualizarPessoa(meuId);
   atualizarBotoes();
 }
@@ -384,7 +383,7 @@ function voltarParaSala(pedido) {
   mesh = null;
   sinalizacao = null;
   for (const id of [...pessoas.keys()]) removerPessoa(id);
-  meuId = null;
+  // meuId fica: se cair de novo antes do "entrou", o pedido ainda diz quem eu era
   iniciar(pedido, true);
 }
 
@@ -445,7 +444,7 @@ function alternarMicrofone() {
 
 function abrirOuFecharMicrofone(aberto) {
   locais.microfone.enabled = aberto;
-  mesh.definirEstado({ microfone: aberto });
+  mesh?.definirEstado({ microfone: aberto });
   atualizarPessoa(meuId);
   atualizarBotoes();
 }
@@ -491,7 +490,8 @@ let filaAtalhos = Promise.resolve();
 window.screensquad.aoAtalho((nome, apertado) => {
   const acao = acoesDoAtalho[acaoDoAtalho(nome, apertado)];
   if (!acao) return;
-  filaAtalhos = filaAtalhos.then(() => mesh && acao()).catch(() => {});
+  // vale tambem voltando para a sala: soltar o "falar" tem que fechar o microfone
+  filaAtalhos = filaAtalhos.then(() => codigoSala && acao()).catch(() => {});
 });
 
 $('botao-copiar').addEventListener('click', async () => {
@@ -540,6 +540,7 @@ function atualizarBotoes() {
 }
 
 function sairDaSala() {
+  visita++;
   reconectando = false;
   minhaChave = null;
   ligarDestaqueFala(false);

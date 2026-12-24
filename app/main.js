@@ -9,6 +9,8 @@ const { escolherServidor, lerOpcao } = require('./endereco.js');
 const { criarPrioridadeGpu, criarDefinidorWindows } = require('./prioridade.js');
 const { criarLeitorTeclado, criarTeclaWindows } = require('./teclado.js');
 const { criarAtualizador } = require('./atualizacao.js');
+const { criarCofreWindows } = require('./cofre.js');
+const { validarChave, criarIdentidade } = require('./identidade.js');
 const { spawn } = require('node:child_process');
 const os = require('node:os');
 const { suportaSomDoPrograma, hwndDaFonte, criarPidDeJanelaWindows, criarCapturaSom } = require('./som-programa.js');
@@ -32,13 +34,29 @@ const somDoPrograma = suportaSomDoPrograma({
 const perfil = process.argv.find((a) => a.startsWith('--perfil='))?.split('=')[1];
 if (perfil) app.setPath('userData', `${app.getPath('userData')}-${perfil}`);
 
+// Chave do perfil, protegida pela conta do Windows. Grava num arquivo ao lado
+// e troca no fim: faltar luz no meio nao estraga a chave.
+const naPasta = (nome) => path.join(app.getPath('userData'), nome);
+const identidade = criarIdentidade({
+  cofre: criarCofreWindows(),
+  arquivos: {
+    existe: (nome) => fs.existsSync(naPasta(nome)),
+    ler: (nome) => fs.readFileSync(naPasta(nome)),
+    gravar: (nome, dados) => {
+      fs.writeFileSync(naPasta(`${nome}.novo`), dados, { flush: true }); // no disco antes da troca
+      fs.renameSync(naPasta(`${nome}.novo`), naPasta(nome));
+    },
+    mover: (de, para) => fs.renameSync(naPasta(de), naPasta(para)),
+  },
+});
+
 function criarJanela() {
   const janela = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 800,
     minHeight: 560,
-    backgroundColor: '#101216',
+    backgroundColor: '#1a1b1d',
     title: perfil ? `ScreenSquad (perfil ${perfil})` : 'ScreenSquad',
     autoHideMenuBar: true,
     webPreferences: {
@@ -127,6 +145,9 @@ app.whenReady().then(() => {
     }
   });
   ipcMain.on('desligar-som-programa', () => capturaSom.desligar());
+  ipcMain.handle('chave-perfil', () => identidade.chave());
+  ipcMain.handle('validar-chave', (e, texto) => validarChave(texto));
+  ipcMain.handle('trocar-chave', (e, texto) => identidade.trocar(texto));
   ipcMain.handle('versao-pronta', () => atualizador.versaoPronta());
   ipcMain.on('instalar-atualizacao', () => atualizador.instalar());
   session.defaultSession.setDisplayMediaRequestHandler(handlerTela.aoPedirTela);

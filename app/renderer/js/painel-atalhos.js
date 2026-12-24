@@ -2,7 +2,8 @@
 // Devolve { atalhos, telaPadrao } quando fecha (Pronto ou Esc).
 // `telas` pode ser a lista ou uma promessa dela (listar telas leva um instante).
 
-import { NOMES_ATALHO, atalhoDoTeclado, atalhoDoMouse, textoAtalho, mesmoAtalho } from './atalhos.js';
+import { sumir } from './animacao.js';
+import { NOMES_ATALHO, EXPLICA_ATALHO, atalhoDoTeclado, atalhoDoMouse, textoAtalho, mesmoAtalho } from './atalhos.js';
 
 export function abrirPainelAtalhos({ atalhos: iniciais, telas, telaPadrao }) {
   return new Promise((resolver) => {
@@ -20,7 +21,7 @@ export function abrirPainelAtalhos({ atalhos: iniciais, telas, telaPadrao }) {
     const dica = document.createElement('p');
     dica.className = 'dica-atalhos';
     dica.textContent =
-      'Funcionam com o jogo na frente. Clique em Definir e aperte a tecla ou a combinacao (vale o botao lateral do mouse).';
+      'Funcionam com o jogo na frente. Clique em Definir e aperte a tecla ou a combinação (vale o botão lateral do mouse).';
 
     const linhas = {};
     for (const [nome, rotulo] of Object.entries(NOMES_ATALHO)) {
@@ -47,44 +48,45 @@ export function abrirPainelAtalhos({ atalhos: iniciais, telas, telaPadrao }) {
         if (definindo === nome) definindo = null;
         atualizar();
       });
-      linha.append(r, t, def, lim);
+      const explica = document.createElement('span');
+      explica.className = 'explica-atalho';
+      explica.textContent = EXPLICA_ATALHO[nome];
+      linha.append(r, explica, t, def, lim);
       linhas[nome] = { t, lim, linha };
     }
 
     // tela que o atalho "Compartilhar tela" usa
-    const linhaTela = document.createElement('label');
-    linhaTela.className = 'linha-atalho linha-tela-atalho';
-    const seletor = document.createElement('select');
-    seletor.className = 'tela-atalho';
-    seletor.addEventListener('change', () => (tela = Number(seletor.value)));
-    linhaTela.append('Tela que o atalho compartilha ', seletor);
-    const mostrarTelas = (lista) => {
+    const linhaTela = document.createElement('div');
+    linhaTela.className = 'linha-tela-atalho';
+    const rotuloTela = document.createElement('span');
+    rotuloTela.textContent = 'Tela que o atalho compartilha';
+    const opcoesTela = document.createElement('div');
+    opcoesTela.className = 'opcoes-tela';
+    linhaTela.append(rotuloTela, opcoesTela);
+    // carregando: so a Tela 1 aparece, desligada, e a escolha salva fica guardada
+    const mostrarTelas = (lista, carregando = false) => {
       const n = Math.max(1, lista.filter((f) => f.tipo === 'tela').length);
-      if (tela >= n) tela = 0;
-      seletor.replaceChildren(
-        ...Array.from({ length: n }, (_, i) => {
-          const o = document.createElement('option');
-          o.value = String(i);
-          o.textContent = `Tela ${i + 1}`;
-          return o;
-        }),
-      );
-      seletor.value = String(tela);
+      if (!carregando && tela >= n) tela = 0;
+      const marcar = () => botoes.forEach((b, i) => b.setAttribute('aria-pressed', String(i === tela)));
+      const botoes = Array.from({ length: n }, (_, i) => {
+        const b = document.createElement('button');
+        b.className = 'tela-atalho';
+        b.textContent = `Tela ${i + 1}`;
+        b.disabled = carregando;
+        b.addEventListener('click', () => {
+          tela = i;
+          marcar();
+        });
+        return b;
+      });
+      opcoesTela.replaceChildren(...botoes);
+      marcar();
     };
     if (Array.isArray(telas)) mostrarTelas(telas);
     else {
-      // enquanto a lista carrega, so a Tela 1 aparece, mas a escolha salva fica guardada
-      const salva = tela;
-      mostrarTelas([]);
-      seletor.disabled = true;
-      Promise.resolve(telas).then(
-        (lista) => {
-          seletor.disabled = false;
-          if (tela === 0) tela = salva;
-          mostrarTelas(lista);
-        },
-        () => (seletor.disabled = false),
-      );
+      mostrarTelas([], true);
+      // se a lista falhar, continua valendo a tela salva
+      Promise.resolve(telas).then((lista) => mostrarTelas(lista), () => {});
     }
 
     const botaoPronto = document.createElement('button');
@@ -110,7 +112,7 @@ export function abrirPainelAtalhos({ atalhos: iniciais, telas, telaPadrao }) {
     function fechar() {
       document.removeEventListener('keydown', aoTeclar, true);
       document.removeEventListener('mousedown', aoClicar, true);
-      fundo.remove();
+      sumir(fundo);
       resolver({ atalhos, telaPadrao: tela });
     }
 

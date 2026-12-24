@@ -1,5 +1,6 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 GlobalRegistrator.register();
+Element.prototype.animate = undefined; // fecha na hora; a saida animada e de animacao.test
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -138,6 +139,18 @@ test('caixa do som explica o que vai junto', () => {
   abrirSeletor(FONTES, false);
   assert.equal(
     document.querySelector('.seletor .opcao-som').textContent.trim(),
-    'Incluir som (janela: so o som do programa; tela inteira: som do PC)',
+    'Incluir som (janela: só o som do programa; tela inteira: som do PC)',
   );
+});
+
+test('telas e janelas aparecem em grupos separados', () => {
+  abrirSeletor(FONTES, false);
+  const grupos = [...document.querySelectorAll('.seletor .grupo-fontes')];
+  assert.deepEqual(grupos.map((g) => g.querySelector('h3').textContent), ['Telas', 'Janelas']);
+  assert.equal(grupos[0].querySelectorAll('.fonte').length, 1);
+});
+
+test('grupo sem nenhuma fonte nao aparece', () => {
+  abrirSeletor([FONTES[0]], false);
+  assert.deepEqual([...document.querySelectorAll('.seletor .grupo-fontes h3')].map((t) => t.textContent), ['Telas']);
 });

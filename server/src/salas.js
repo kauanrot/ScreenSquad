@@ -58,8 +58,13 @@ export class Salas {
     if (typeof codigo !== 'string') return false;
     const normal = normalizarCodigo(codigo);
     if (!FORMATO.test(normal)) return false;
-    if (!this.salas.has(normal)) this.salas.set(normal, new Map());
+    this.abrir(normal);
     return true;
+  }
+
+  // sala do servidor fixo: existe sempre, mesmo sem ninguem
+  abrir(codigo) {
+    if (!this.salas.has(codigo)) this.salas.set(codigo, new Map());
   }
 
   // tira a pessoa mas mantem a sala, mesmo vazia: ela esta voltando com outra conexao

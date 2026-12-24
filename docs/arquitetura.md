@@ -31,7 +31,7 @@ flowchart LR
 
 ## Classes do servidor
 
-Toda a regra fica em modulos puros (`salas.js`, `limite.js`, `turn.js`, `protocolo.js`), testados sem rede. `index.js` so liga o `Protocolo` ao Cloudflare. O `Protocolo` nao guarda estado: a cada mensagem remonta as salas a partir das etiquetas das conexoes abertas (`serializeAttachment`), que sobrevivem quando o Durable Object hiberna.
+Toda a regra fica em modulos puros (`salas.js`, `limite.js`, `turn.js`, `perfis.js`, `servidores.js`, `cadastro.js`, `avisos-discord.js`, `rotina.js`, `protocolo.js`), testados sem rede. `index.js` so liga o `Protocolo` ao Cloudflare. O `Protocolo` nao guarda estado: a cada mensagem remonta as salas a partir das etiquetas das conexoes abertas (`serializeAttachment`), que sobrevivem quando o Durable Object hiberna.
 
 ```mermaid
 classDiagram
@@ -61,6 +61,43 @@ classDiagram
     +ipDoCliente(cabecalhos) str
     chave de 16 bytes ao entrar
   }
+  class Cadastro {
+    <<cadastro.js, SQLite do Durable Object>>
+    +perfil(id) / fotoDe(id)
+    +salvarPerfil(id, nome, foto e cor)
+    +marcarUso(id) 1 vez por hora
+    servidores e membros: ler e gravar
+    uso por dia, totais, apagarSemUso
+  }
+  class Servidores {
+    <<servidores.js>>
+    regras: um por pessoa, so o dono mexe
+    +criar / usarCodigo / sair
+    +mudar / trocarCodigo / remover / passarDono / excluir
+    Recusa(motivo)
+  }
+  class avisos_discord {
+    <<avisos-discord.js>>
+    +avisoPessoaNova / resumoDoDia texto
+    +enviarDiscord(link, texto) bool
+  }
+  class rotina {
+    <<rotina.js>>
+    +proximaRotina(agora) 00h05 de Brasilia
+    +rodarRotina(cadastro, enviar, agora)
+  }
+  class perfis {
+    <<perfis.js>>
+    +chaveValida(chave) / fotoValida(foto)
+    +idDaChave(chave) hash
+  }
+  Protocolo --> Cadastro
+  Protocolo --> Servidores
+  Servidores --> Cadastro
+  Central --> rotina : alarme
+  Central --> avisos_discord : pessoa nova
+  rotina --> avisos_discord
+  Protocolo ..> perfis
   class LimiteTentativas {
     <<limite.js>>
     10 criar/entrar por IP em 60 s
@@ -159,14 +196,16 @@ classDiagram
   }
   class Grade {
     +adicionar(id, apelido, local)
+    +mostrarCor(id, cor)
     +remover(id)
     +mostrarVideo(id, track)
     +mostrarMicDesligado(id, desligado)
     +mostrarSelo(id, texto)
-    +mostrarVolume(id, volume)
     +mostrarFalando(id, falando)
     +mostrarSemConexao(id, semConexao)
-    aoMudarVolume(id, tipo, valor)
+    aoMudarGrande(id)
+    +mostrarTela(id, compartilhando)
+    +alvoTelaCheia() id ou null
     +ampliar(id)
     +entrarTelaCheia(id)
     +sairTelaCheia()
@@ -190,7 +229,7 @@ classDiagram
   }
   class inatividade {
     <<inatividade.js>>
-    +ocultarAposInatividade(elemento) mexeu, parar
+    +ocultarAposInatividade(elemento, segurar) mexeu, parar
   }
   class midia {
     <<midia.js>>
@@ -218,6 +257,94 @@ classDiagram
     +escolherTela(fontes, indice) / microfoneAberto(trilha)
     +criarToc(criarContexto) tocar(ligado)
   }
+  class perfil {
+    <<perfil.js>>
+    +criarPerfil(armazenamento, ponte, pedir) dados, salvar, sincronizar, usarChave
+    +criarConversa(criar) conversa curta com o servidor
+    +nomesNaSala(lista) nomes iguais ganham um final
+    +criarFotosDosAmigos(pedir, aoChegar)
+  }
+  class PainelPerfil {
+    <<painel-perfil.js>>
+    +abrir(modo) primeira / editar
+  }
+  class foto {
+    <<foto.js>>
+    +prepararFoto(arquivo) JPEG 128x128
+    +prepararFundo(arquivo) JPEG ate 2560x1440
+    +enderecoDaFoto(foto)
+  }
+  class fundo {
+    <<fundo.js>>
+    +ligarFundo(pagina, opcoes) imagem da entrada, so neste PC
+  }
+  class avatar {
+    <<avatar.js>>
+    +mostrarAvatar(elemento, nome, foto)
+  }
+  class identidade {
+    <<identidade.js, processo principal>>
+    +gerarChave() / validarChave(texto)
+    +criarIdentidade(arquivos, cofre) chave, trocar
+  }
+  class cofre {
+    <<cofre.js, processo principal>>
+    +criarCofreWindows() disponivel, fechar, abrir
+  }
+  class casa {
+    <<casa.js>>
+    +criarCasa(criar, antes, aoServidor, aoFora, aoLigar) abrir, fechar, sinal
+    +fazerPedido(sinal, msg) servidor ou motivo
+    +lerServidor(armazenamento) / guardarServidor(armazenamento, servidor, eu)
+  }
+  class TelaInicio {
+    <<inicio.js>>
+    +mostrar(servidor, eu, ligada)
+    +trocar(ligado) / travar(travado)
+  }
+  class TelaCriar {
+    <<inicio.js>>
+    +abrir() nome e cor
+  }
+  class PainelMembros {
+    <<painel-membros.js>>
+    +mostrar(servidor, eu, atividades)
+    +alternar() / fechar() / aberto
+  }
+  class PainelServidor {
+    <<painel-servidor.js, so o dono>>
+    +abrir(servidor, eu) / atualizar(servidor, eu) / fechar()
+  }
+  class Convite {
+    <<convite.js>>
+    +mostrar(servidor, eu, recem, grande)
+  }
+  class pecasDaTela {
+    <<emblema.js, confirmar.js, botao-copiar.js>>
+    +pintar(elemento, cor)
+    +mostrarEmblema(elemento, servidor) / criarCores(elemento, aoMudar)
+    +confirmar(pergunta) opcao ou null
+    +copiarNoBotao(botao, texto, copiar)
+  }
+  class animacao {
+    <<animacao.js>>
+    +sumir(elemento) / sumirNoLugar(elemento)
+    +ajeitar(elementos, mudar) vao do lugar e tamanho antigos para os novos
+    +crescerDe(elemento, caixa)
+    +ligarAnimacoes(caixinha) / semMovimento()
+  }
+  class PainelVolume {
+    <<painel-volume.js>>
+    +adicionar(id, apelido) / remover(id)
+    +mostrarVolume(id, volume) / mostrarTela(id, compartilhando)
+    +alternar() / fechar() / aberto
+    aoMudarVolume(id, tipo, valor)
+    aoAlternar(aberto)
+  }
+  class icones {
+    <<icones.js>>
+    +criarIcone(nome) SVG
+  }
   class volume {
     <<volume.js>>
     +SOM_DO_VOLUME voz / tela
@@ -233,7 +360,8 @@ classDiagram
   class reconexao {
     <<reconexao.js>>
     +LIMITE_VOLTA_MS 2 min
-    +pedidoDeVolta(codigo, id, chave) msg
+    +pedidoDeVolta(servidor, id, chave) msg
+    +avisoDaVolta(motivo)
     +estadoDasTrilhas(locais, qualidade) estado
   }
   class somDoProgramaTela {
@@ -292,7 +420,7 @@ classDiagram
   }
   class atualizacao {
     <<atualizacao.js>>
-    +INTERVALO_BUSCA 6 h
+    +INTERVALO_BUSCA 5 min
     +criarAtualizador(updater, empacotado, aoPronta, temporizador) obj
     iniciar / instalar / versaoPronta
   }
@@ -336,7 +464,35 @@ classDiagram
   principal --> somDoProgramaTela
   somDoProgramaTela ..> FilaSom
   reconexao ..> atalhos
-  Grade ..> volume
+  principal --> perfil
+  principal --> PainelPerfil
+  principal ..> fundo
+  fundo ..> foto
+  principal ..> foto
+  PainelPerfil --> perfil
+  PainelPerfil ..> avatar
+  Grade ..> avatar
+  avatar ..> foto
+  main --> identidade
+  identidade --> cofre
+  principal --> casa
+  casa ..> Sinalizacao
+  principal --> TelaInicio
+  principal --> TelaCriar
+  principal --> PainelMembros
+  principal --> PainelServidor
+  principal --> Convite
+  TelaInicio ..> pecasDaTela
+  TelaCriar ..> pecasDaTela
+  PainelServidor ..> pecasDaTela
+  PainelServidor ..> animacao
+  pecasDaTela ..> animacao
+  Grade ..> animacao
+  painelAtalhos ..> animacao
+  PainelServidor ..> PainelMembros
+  principal --> PainelVolume
+  PainelVolume ..> volume
+  Grade ..> icones
   painelAtalhos ..> atalhos
   Mesh ..> qualidade
   midia ..> qualidade
@@ -367,8 +523,8 @@ sequenceDiagram
   participant A as Ana (ja na sala)
   participant S as Servidor
   participant B as Bia (chegando)
-  B->>S: entrar k7p2qx
-  S-->>B: entrou K7P-2QX, ja estao Ana, iceServers (STUN + TURN)
+  B->>S: entrar no servidor (id), com a chave do perfil
+  S-->>B: entrou, ja estao Ana, iceServers (STUN + TURN)
   S-->>A: chegou Bia
   B->>S: sinal para Ana, oferta com 4 canais
   S-->>A: sinal de Bia, oferta
@@ -383,6 +539,28 @@ sequenceDiagram
   S-->>A: saiu Bia
 ```
 
+## Perfil
+
+Nome e foto, sem e-mail nem senha. Na primeira vez o processo principal sorteia uma chave de 32 bytes e guarda em `identidade` (pasta do app), protegida pela conta do Windows (DPAPI). Quem tem a chave e a pessoa: "Copiar chave" leva o perfil a outro PC. O servidor recebe a chave por `wss`, calcula o hash e guarda so ele; os amigos so veem o identificador que sai do hash.
+
+O que vale primeiro e o perfil deste PC (o app abre e entra na sala sem esperar). Por tras, uma conversa curta com o servidor acerta os dois: mudanca feita sem internet fica pendente e vai depois; mudanca feita em outro PC chega ao abrir; se o PC perdeu o nome mas tem a chave, o perfil volta do servidor. Servidor antigo nao responde ao `inicio`, e o app segue so com o que tem.
+
+Nao usamos o `safeStorage` do Electron: ele depende de um segredo que o Chromium so grava no disco uns 10 s depois da primeira vez (medido em 2026-12-23), e desligar o PC antes disso perdia a chave.
+
+Quem vem da 0.4 passa uma vez pela tela "Quem e voce?", com o apelido preenchido: ela diz o que o dono do app recebe, e nada e enviado antes de a pessoa confirmar (`perfilConfirmado`).
+
+## Servidor fixo
+
+Um servidor por pessoa, com um codigo de 10 letras que so muda se o dono pedir. Nome, cor, dono, codigo e membros ficam no banco; quem esta dentro continua saindo das conexoes abertas. A sala dele usa o codigo interno `S:<id>`, que ninguem alcanca digitando: `entrar{servidor}` confere a chave e se a pessoa e membro. Cada pessoa ocupa uma vaga so (entrar por outro PC tira a conexao antiga). Ate 5 dentro e 20 membros.
+
+A conexao da tela inicial fica marcada com o perfil depois do `inicio` e passa a receber `servidor{...}` a cada mudanca (alguem entrou, saiu, mudou de nome). Toda permissao e conferida no servidor; dentro da sala vale o perfil da etiqueta, nao o que a mensagem diz. Pedido negado responde `recusado` e nao derruba ninguem. O app novo so usa o servidor fixo; as sessoes de 6 letras (`criar`, `entrar{codigo}`) continuam aceitas para quem esta na 0.4, por decisao do usuario: ninguem e bloqueado, a pessoa atualiza pelo botao do app quando quiser. Por isso o servidor tem que ser publicado antes do app novo.
+
+No app, `casa.js` cuida dessa conexao: abre na tela inicial, tenta de novo sozinha (3 s, dobrando ate 30 s) e fecha ao entrar na sala, onde a conexao da sala recebe as mesmas novidades. O ultimo servidor visto fica no `localStorage` (`servidor`) e aparece mesmo sem internet. `fora` tira da sala, desliga microfone, camera e tela e nunca volta sozinho.
+
+## Avisos de uso no Discord
+
+Pessoa nova: aviso na hora, sem ninguem esperar por ele. Resumo do dia: o alarme do `Central` acorda 00h05 (Brasilia), manda os dias que acabaram e so entao esquece cada um; se o Discord recusar, tenta em 1 hora, por ate 7 dias. Se o Discord aceitar mas a resposta se perder, o resumo pode chegar duas vezes. Sem `DISCORD_WEBHOOK` nada e enviado. A mesma rotina apaga perfis sem servidor e sem uso ha 180 dias.
+
 ## Quando a conexao com o servidor cai
 
 A internet piscou, o roteador reiniciou ou o servidor foi publicado de novo. O app percebe pelo `ping` sem resposta (ate 20 s) ou pela conexao fechando, desfaz as conexoes com os amigos mas mantem microfone, camera e tela, e entra de novo na mesma sala dizendo quem era. O servidor tira a conexao antiga, se ainda estiver la (os amigos veem um so `saiu`), e, se a sala sumiu num reinicio, traz ela de volta com o mesmo codigo. Tenta por ate 2 minutos; depois volta para o inicio com um aviso.
@@ -394,7 +572,7 @@ sequenceDiagram
   participant B as Bia
   Note over A,S: ping sem pong (ou a conexao fecha)
   A->>A: aviso "Voltando para a sala...", fecha os pares
-  A->>S: entrar K7P-2QX, voltando {id antigo, chave}
+  A->>S: entrar no servidor (id), voltando {id antigo, chave}
   S-->>B: saiu (id antigo)
   S-->>A: entrou, novo id e nova chave, ja esta Bia
   S-->>B: chegou Ana
@@ -415,7 +593,12 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 | Worker `fetch(request, env)` | Rota `/` (ok) e `/ws` (manda para o Durable Object) | `server/src/index.js` |
 | Durable Object (`env.CENTRAL.getByName`) | Um objeto `Central` segura todas as conexoes | `index.js` |
 | `ctx.acceptWebSocket` + `webSocketMessage/Close/Error` | WebSockets com hibernacao: parado, nao gasta cota | `index.js` |
-| `serializeAttachment` / `deserializeAttachment` | Etiqueta de cada conexao (`ip`, `id`, `codigo`, `apelido`); as salas saem dela | `index.js`, `protocolo.js` |
+| `serializeAttachment` / `deserializeAttachment` | Etiqueta de cada conexao (`ip`, `id`, `codigo`, `apelido`, `perfil`, `foto`, `servidor`); as salas saem dela | `index.js`, `protocolo.js` |
+| `ctx.storage.sql` | Banco SQLite do Durable Object: tabelas `perfis`, `servidores`, `membros` e `uso` | `cadastro.js` |
+| `ctx.storage.setAlarm` / `alarm()` | Acorda a rotina diaria | `index.js`, `rotina.js` |
+| `ctx.waitUntil` + `fetch` | Envia o aviso ao webhook do Discord (5 s no maximo) | `index.js`, `avisos-discord.js` |
+| `env.DISCORD_WEBHOOK` | Segredo do Worker com o link do webhook (opcional) | `index.js` |
+| `crypto.subtle.digest` | Hash da chave do perfil | `perfis.js` |
 | `setWebSocketAutoResponse` | Responde o `ping` com `pong` sem acordar o objeto | `index.js` |
 | `crypto.getRandomValues` | Sorteia o codigo da sala e o id de cada pessoa | `salas.js`, `protocolo.js` |
 | `fetch` + `AbortSignal.timeout` | Pede credenciais TURN a Cloudflare (5 s no maximo) | `turn.js` |
@@ -424,7 +607,7 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 | wrangler | `npm run dev` (local, porta 8787) e `npm run deploy` | `server/wrangler.jsonc` |
 | `node --test` | Testa salas, limite, TURN e o protocolo com conexoes falsas | `server/testes/` |
 
-### App — processo principal (`main.js`, `fontes.js`, `prioridade.js`, `teclado.js`, `atualizacao.js`, `som-programa.js`)
+### App — processo principal (`main.js`, `fontes.js`, `prioridade.js`, `teclado.js`, `atualizacao.js`, `som-programa.js`, `identidade.js`, `cofre.js`)
 
 | API do Electron | Para que |
 |---|---|
@@ -442,8 +625,10 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 | `child_process.spawn` (`som-programa.exe`) | Som so do programa da janela compartilhada: o capturador manda o som cru (float 32, 48000 Hz, estereo) pelo stdout e para quando o stdin fecha (`som-programa.js`) |
 | `GetWindowThreadProcessId` (user32, via `koffi`) | Dono (pid) da janela escolhida no seletor |
 | `ipcMain.handle('ligar-som-programa')` + `webContents.send('som-programa')` | A interface pede o som da janela e recebe os pedacos de som |
-| `electron-updater` (`autoUpdater`) | So no app instalado: procura versao nova no GitHub Releases ao abrir e a cada 6 h, baixa em segundo plano, instala ao fechar; `quitAndInstall` quando a pessoa clica em "Reiniciar e atualizar" (`atualizacao.js`) |
+| `electron-updater` (`autoUpdater`) | So no app instalado: procura versao nova no GitHub Releases ao abrir e a cada 5 min, baixa em segundo plano, instala ao fechar; `quitAndInstall` quando a pessoa clica em "Reiniciar e atualizar" (`atualizacao.js`) |
 | `ipcMain.handle('versao-pronta')` + `webContents.send('atualizacao-pronta')` | A interface pergunta ao abrir se ja ha versao baixada e e avisada quando ficar pronta |
+| `CryptProtectData` / `CryptUnprotectData` (crypt32, via `koffi`) | Guarda a chave do perfil protegida pela conta do Windows (`cofre.js`, `identidade.js`) |
+| `ipcMain.handle('chave-perfil' / 'validar-chave' / 'trocar-chave')` | A interface pega a chave para mandar ao servidor, confere e troca a colada |
 | `app.isPackaged` + `webPreferences.additionalArguments` | Decide o servidor (instalado: nuvem; `npm start`: local) e passa para a interface |
 
 ### App — capturador nativo (`nativo/som-programa.exe`, C++)
@@ -457,7 +642,7 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 
 | API | Para que |
 |---|---|
-| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`, `listarTelas`, `definirAtalhos`, `aoAtalho`, `ligarSomPrograma`, `desligarSomPrograma`, `aoSomPrograma`, `aoFimSomPrograma`, `versaoPronta`, `aoAtualizacaoPronta`, `instalarAtualizacao`; a interface nao acessa o Node |
+| `contextBridge` | Expoe so `servidor`, `soTurn`, `listarFontes`, `escolherFonte`, `compartilhandoTela`, `listarTelas`, `definirAtalhos`, `aoAtalho`, `ligarSomPrograma`, `desligarSomPrograma`, `aoSomPrograma`, `aoFimSomPrograma`, `versaoPronta`, `aoAtualizacaoPronta`, `instalarAtualizacao`, `chavePerfil`, `validarChave`, `trocarChave`; a interface nao acessa o Node |
 | `ipcRenderer.invoke` / `send` / `on` | Leva os pedidos ao processo principal e traz os atalhos |
 | `process.argv` | Le o servidor escolhido pelo `main.js` |
 
@@ -478,10 +663,14 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 | `getDisplayMedia` | Captura a tela no tamanho e fps da qualidade (cai no handler do processo principal) | `midia.js` |
 | `track.contentHint = 'motion'` | Avisa o codificador que e jogo, muito movimento | `midia.js` |
 | `track.onended` | Percebe quando a janela compartilhada fecha ou o microfone/camera e desconectado | `principal.js`, `aparelhos.js` |
-| `localStorage` | Guarda no PC o apelido, a ultima qualidade, os atalhos e o volume de cada amigo (pelo apelido) | `principal.js` |
+| `localStorage` | Guarda no PC o nome (`apelido`), a foto, o ultimo servidor visto, a ultima qualidade, os atalhos e o volume de cada amigo (pelo perfil; app 0.4, pelo apelido) | `principal.js`, `perfil.js`, `casa.js` |
+| `createImageBitmap` + `canvas` | Corta a foto em quadrado e reduz para 128x128 antes de enviar; reduz a imagem de fundo, que fica no `localStorage` | `foto.js` |
 | `KeyboardEvent.code` / `MouseEvent.button` | O painel grava a tecla fisica (igual em qualquer layout) ou o botao lateral do mouse como codigo do Windows | `atalhos.js`, `painel-atalhos.js` |
 | `HTMLMediaElement.volume` | Volume da voz e do som da tela de cada amigo, so para quem ajusta (0 a 100%) | `principal.js`, `volume.js` |
 | `RTCRtpReceiver.getSynchronizationSources()` | Nivel da voz de cada amigo, para o destaque de quem fala | `mesh.js` |
+| `@starting-style` + `transition-behavior: allow-discrete` (CSS) | Telas, avisos e paineis esmaecem ao entrar e sair, so com `opacity`, `translate` e `scale`, ate 280 ms; o que usa `hidden` continua usando | `estilo.css` |
+| `Element.animate` | Janela e quadro que saem esmaecem, e os outros quadros deslizam; ao compartilhar, encolhem e a imagem cresce; uma vez por acao, nada fica rodando | `animacao.js` |
+| `prefers-reduced-motion` | "Efeitos de animacao" desligado no Windows: so esmaece, sem movimento; a escolha em Editar perfil vale mais | `estilo.css`, `animacao.js` |
 | `AnalyserNode` | Nivel do proprio microfone, para o proprio destaque | `fala.js` |
 | `MediaStreamTrack.enabled` | "Apertar para falar" abre e fecha o microfone sem pegar a trilha de novo (nao corta o comeco da fala) | `principal.js` |
 | `AudioContext` (oscilador) | "Toc" de aviso ao mutar ou ligar a tela pelo atalho; so quem apertou ouve | `atalhos.js` |
@@ -502,15 +691,25 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 
 | De | Mensagem | Quando |
 |---|---|---|
-| app | `criar{apelido}` / `entrar{codigo, apelido}` | Criar ou entrar numa sala |
-| app | `entrar{codigo, apelido, voltando{id, chave}}` | Voltar depois de uma queda: tira a conexao antiga e recria a sala se ela sumiu |
+| app | `inicio{identidade}` | Tela inicial: pede o proprio perfil (null se nao existe) |
+| app | `salvar-perfil{identidade, nome, foto, cor}` | Gravar nome, foto e cor (`#rrggbb` ou null); responde `perfil-salvo{perfil}` |
+| app | `criar-servidor{nome, cor}` / `usar-codigo{codigo}` / `sair-do-servidor` | Na tela inicial (com `identidade`) ou na sala; responde `servidor` ou `recusado` |
+| app | `mudar-servidor{nome, cor}` / `trocar-codigo` / `remover-membro{perfil}` / `passar-dono{perfil}` / `excluir-servidor` | So o dono; mesma resposta |
+| app | `entrar{servidor, apelido, identidade, voltando?}` | Entrar no servidor fixo (so membro); o nome vem do perfil salvo |
+| app | `foto{perfil}` | Pede a foto de alguem da mesma sala ou do mesmo servidor; responde `foto{perfil, versao, dados}` |
+| app | `criar{apelido, identidade?}` / `entrar{codigo, apelido, identidade?}` | So app 0.4: criar ou entrar numa sessao de 6 letras |
+| app | `entrar{servidor ou codigo, apelido, voltando{id, chave}}` | Voltar depois de uma queda: tira a conexao antiga e recria a sala se ela sumiu |
 | app | `sinal{para, dados}` | Oferta, resposta, candidatos ICE e estado (`microfone`, `camera`, `tela`, `qualidade`) |
 | app | `ping` | A cada 10 s; tambem impede que uma conexao ociosa seja derrubada no caminho |
 | servidor | `pong` | Resposta automatica ao `ping`; sem nada do servidor ate o proximo ping, o app conta a conexao como caida |
-| servidor | `entrou{codigo, id, chave, participantes, iceServers}` | Entrou na sala; a `chave` prova quem era se a conexao cair |
-| servidor | `chegou{id, apelido}` / `saiu{id}` | Alguem entrou ou saiu |
+| servidor | `servidor{servidor, pedido?}` | Como o servidor ficou: `id`, `nome`, `cor`, `dono`, `codigo`, `membros[{perfil, nome, foto, dentro}]`, ou null; com `pedido` e resposta, sem ele e novidade |
+| servidor | `recusado{pedido, motivo}` | Sem fechar: `so_o_dono`, `dono_nao_sai`, `ja_tem_servidor`, `sem_servidor`, `sem_perfil`, `nao_e_membro`, `servidor_cheio`, `codigo_invalido`, `nome_invalido`, `cor_invalida`, `chave_invalida`, `muitas_tentativas` |
+| servidor | `fora{motivo}` | A pessoa saiu do servidor ou da sala dele: `removido`, `excluido`, `saiu`, `outro_pc`; o app nao deve voltar sozinho |
+| servidor | `inicio{perfil, servidor}` / `perfil-salvo{perfil}` | Resposta da conversa do perfil; `perfil` leva `id`, `nome` e `foto` (versao), e no `inicio` tambem `dadosFoto` |
+| servidor | `entrou{codigo, id, chave, perfil, participantes, iceServers, servidor?}` | Entrou na sala (`servidor` so no fixo); cada participante leva `id`, `apelido`, `perfil`, `foto` e `cor`; a `chave` prova quem era se a conexao cair |
+| servidor | `chegou{id, apelido, perfil, foto, cor}` / `saiu{id}` | Alguem entrou ou saiu |
 | servidor | `sinal{de, dados}` | Repasse de um sinal |
-| servidor | `erro{motivo}` e fecha | `codigo_invalido`, `sala_cheia`, `apelido_invalido`, `muitas_tentativas` |
+| servidor | `erro{motivo}` e fecha | `codigo_invalido`, `sala_cheia`, `apelido_invalido`, `chave_invalida`, `foto_invalida`, `fora_do_servidor`, `muitas_tentativas` |
 
 ## Testes
 

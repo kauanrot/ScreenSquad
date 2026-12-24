@@ -1,25 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMITE_VOLTA_MS, pedidoDeVolta, estadoDasTrilhas } from '../renderer/js/reconexao.js';
+import { LIMITE_VOLTA_MS, pedidoDeVolta, estadoDasTrilhas, avisoDaVolta } from '../renderer/js/reconexao.js';
 
 test('tenta voltar por ate 2 minutos', () => {
   assert.equal(LIMITE_VOLTA_MS, 120000);
 });
 
 test('pedido de volta entra na mesma sala dizendo quem era', () => {
-  assert.deepEqual(pedidoDeVolta({ codigo: 'K7P-2QX', id: 'id1', chave: 'abc' }), {
+  assert.deepEqual(pedidoDeVolta({ servidor: 'S1', id: 'id1', chave: 'abc' }), {
     tipo: 'entrar',
-    codigo: 'K7P-2QX',
+    servidor: 'S1',
     voltando: { id: 'id1', chave: 'abc' },
   });
 });
 
 test('sem sala nao ha para onde voltar', () => {
-  assert.equal(pedidoDeVolta({ codigo: null, id: 'id1', chave: 'abc' }), null);
+  assert.equal(pedidoDeVolta({ servidor: null, id: 'id1', chave: 'abc' }), null);
 });
 
-test('servidor antigo sem chave: volta mesmo assim, so sem tirar a conexao antiga', () => {
-  assert.deepEqual(pedidoDeVolta({ codigo: 'K7P-2QX', id: 'id1', chave: undefined }), { tipo: 'entrar', codigo: 'K7P-2QX' });
+test('volta recusada: diz o motivo quando ele ajuda', () => {
+  assert.equal(avisoDaVolta('fora_do_servidor'), 'fora_do_servidor');
+  assert.equal(avisoDaVolta('sala_cheia'), 'sala_cheia');
+  assert.equal(avisoDaVolta('qualquer'), 'reconexao_falhou');
 });
 
 const trilha = (enabled = true) => ({ enabled });

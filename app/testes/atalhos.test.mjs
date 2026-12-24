@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NOMES_ATALHO,
+  EXPLICA_ATALHO,
   atalhoDoTeclado,
   atalhoDoMouse,
   textoAtalho,
@@ -35,7 +36,7 @@ test('numeros, F1-F24, teclado numerico e espaco', () => {
   assert.equal(atalhoDoTeclado(tecla('F24', 'F24')).tecla, 0x87);
   assert.equal(atalhoDoTeclado(tecla('Numpad0', '0')).tecla, 0x60);
   assert.equal(atalhoDoTeclado(tecla('Numpad0', '0')).nome, 'Num 0');
-  assert.deepEqual([atalhoDoTeclado(tecla('Space', ' ')).tecla, atalhoDoTeclado(tecla('Space', ' ')).nome], [0x20, 'Espaco']);
+  assert.deepEqual([atalhoDoTeclado(tecla('Space', ' ')).tecla, atalhoDoTeclado(tecla('Space', ' ')).nome], [0x20, 'Espaço']);
 });
 
 test('tecla do teclado brasileiro usa o nome que aparece nela', () => {
@@ -56,7 +57,7 @@ test('tecla desconhecida nao vira atalho', () => {
 test('botoes laterais e do meio do mouse viram atalho', () => {
   assert.deepEqual(atalhoDoMouse({ button: 3 }), { tecla: 0x05, ctrl: false, shift: false, alt: false, nome: 'Mouse 4' });
   assert.equal(atalhoDoMouse({ button: 4 }).tecla, 0x06);
-  assert.equal(atalhoDoMouse({ button: 1 }).nome, 'Botao do meio');
+  assert.equal(atalhoDoMouse({ button: 1 }).nome, 'Botão do meio');
 });
 
 test('botao esquerdo e direito do mouse nao viram atalho', () => {
@@ -156,4 +157,14 @@ test('microfone aberto so com trilha ligada (falar solto deixa a trilha desligad
   assert.equal(microfoneAberto(null), false);
   assert.equal(microfoneAberto({ enabled: true }), true);
   assert.equal(microfoneAberto({ enabled: false }), false);
+});
+
+test('todo atalho tem explicacao', () => {
+  assert.deepEqual(Object.keys(EXPLICA_ATALHO), Object.keys(NOMES_ATALHO));
+});
+
+test('atalho salvo por versao antiga, sem acento, aparece com acento', () => {
+  const salvo = { tecla: 0x20, ctrl: true, shift: false, alt: false, nome: 'Espaco' };
+  assert.equal(textoAtalho(salvo), 'Ctrl + Espaço');
+  assert.equal(textoAtalho({ ...salvo, tecla: 0x04, ctrl: false, nome: 'Botao do meio' }), 'Botão do meio');
 });

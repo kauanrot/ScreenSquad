@@ -119,3 +119,11 @@ test('recriar so aceita codigo no formato certo', () => {
   for (const ruim of ['', 'AAA', 'AAA-AA1', 'III-OOO', 'AAAA-AAA', 5, null]) assert.equal(salas.recriar(ruim), false, String(ruim));
   assert.equal(salas.salas.size, 0);
 });
+
+test('abrir deixa entrar numa sala vazia e nao apaga quem ja esta', () => {
+  const salas = new Salas();
+  salas.abrir('S:ABC123');
+  assert.deepEqual(salas.entrar('S:ABC123', '1', 'Ana'), []);
+  salas.abrir('S:ABC123');
+  assert.equal(salas.participantes('S:ABC123').length, 1);
+});

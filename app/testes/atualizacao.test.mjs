@@ -45,8 +45,8 @@ function novo(opcoes = {}) {
   return { a, updater, relogio, prontas };
 }
 
-test('procura versao nova a cada 6 horas', () => {
-  assert.equal(INTERVALO_BUSCA, 6 * 60 * 60 * 1000);
+test('procura versao nova a cada 5 minutos', () => {
+  assert.equal(INTERVALO_BUSCA, 5 * 60 * 1000);
 });
 
 test('ao iniciar procura na hora, baixa sozinho e instala ao fechar', () => {

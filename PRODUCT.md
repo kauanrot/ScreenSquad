@@ -4,18 +4,18 @@
 Um programa para Windows, bem simples, para um grupo pequeno de amigos (2 a 5) se ver e se ouvir enquanto joga, cada um na sua casa.
 
 ## Cenario tipico
-Estamos jogando e alguem fala "compartilha a tela ai". Eu abro o ScreenSquad, crio uma sessao, mando o codigo no grupo, a pessoa entra e assiste. As vezes alguem liga a camera ou o microfone. So isso.
+Estamos jogando e alguem fala "compartilha a tela ai". Cada um abre o ScreenSquad e clica em **Entrar no servidor**; quem quiser compartilha e os outros assistem. As vezes alguem liga a camera ou o microfone. So isso.
 
 ## Como se usa
-1. Abre o app; na primeira vez digita um apelido (fica salvo no PC).
-2. **Criar sessao** gera um codigo curto (ex.: `K7P-2QX`) com botao de copiar.
-3. **Entrar com codigo** leva para a sala.
+1. Abre o app; na primeira vez diz o nome e, se quiser, escolhe uma foto.
+2. **Criar servidor**: escolhe nome e cor e ganha um codigo que nao muda (ex.: `K7P2Q-XM4RT`), com botao de copiar.
+3. Cada amigo cola o codigo uma vez; depois e so **Entrar no servidor**.
 4. Na sala: um quadro por pessoa, barra com microfone, camera, compartilhar tela e sair. Clicar num quadro amplia para assistir.
 
 ## O que NAO e (anti-objetivos)
-- Sem contas, login, cadastro ou lista de amigos.
-- Sem servidores/canais estilo Discord, sem chat de texto, sem historico.
-- Nada e salvo: a sessao some quando o ultimo sai.
+- Sem e-mail, senha ou lista de amigos. O perfil (v0.5) e so nome, foto e cor, provado por uma chave guardada no PC.
+- Um servidor fixo por pessoa, so para o grupo se encontrar. Sem canais, cargos ou lista de servidores estilo Discord, sem chat de texto, sem historico.
+- Sem registro do que aconteceu: ninguem guarda quem falou, compartilhou ou entrou com quem. Fica guardado o perfil (nome, foto e ultimo uso), o servidor fixo (nome, cor, codigo, dono e membros) e quem usou em cada dia, ate o resumo ir para o dono do app.
 Se uma ideia puxar o projeto nessa direcao, ela fica de fora.
 
 ## Versoes
@@ -35,4 +35,5 @@ Se uma ideia puxar o projeto nessa direcao, ela fica de fora.
     - **Reconexao automatica** (feito: `app/renderer/js/reconexao.js`; o servidor tira a conexao antiga e recria a sala se ela sumiu num reinicio): se a internet piscar, volta para a mesma sala sozinho.
 - **v0.4.1** (2026-12-22) — correcoes: conexao com um amigo que falha tenta de novo sozinha (tela preta so entre duas pessoas), microfone e camera nao ficam abertos ao sair, limite de criar/entrar no servidor.
 - **v0.4.2** (2026-12-22) — janela compartilhada nunca manda o som do PC inteiro; som so do programa tambem no Windows 10 (2004 ou mais novo).
+- **v0.5.0** (2026-12-24) — visual novo; perfil com nome, foto e cor; servidor fixo com codigo que nao muda; animacoes; imagem de fundo a escolha; avisos de uso no Discord do dono.
 - **Depois** — icone na bandeja; resolver o eco do som do PC no Windows 10; TURN (a Cloudflare pede cartao cadastrado).

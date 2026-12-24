@@ -3,6 +3,7 @@
 // `fontes` pode ser a lista ou uma promessa dela: o seletor abre na hora
 // com "Carregando..." (listar as janelas do Windows leva alguns segundos).
 
+import { sumir } from './animacao.js';
 import { QUALIDADES, obterQualidade, textoUpload } from './qualidade.js';
 
 export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
@@ -14,7 +15,7 @@ export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
     caixa.className = 'seletor-caixa';
 
     const titulo = document.createElement('h2');
-    titulo.textContent = 'Compartilhar tela';
+    titulo.textContent = 'O que você quer compartilhar?';
 
     const lista = document.createElement('div');
     lista.className = 'fontes';
@@ -24,7 +25,7 @@ export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
     const som = document.createElement('input');
     som.type = 'checkbox';
     som.checked = !!somMarcado;
-    rotuloSom.append(som, ' Incluir som (janela: so o som do programa; tela inteira: som do PC)');
+    rotuloSom.append(som, ' Incluir som (janela: só o som do programa; tela inteira: som do PC)');
 
     // linha de qualidade: escolher antes de clicar na fonte
     let qualidade = obterQualidade(qualidadeInicial).id;
@@ -59,7 +60,7 @@ export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
       if (!aberto) return;
       aberto = false;
       document.removeEventListener('keydown', aoTeclar);
-      fundo.remove();
+      sumir(fundo);
       if (erro) rejeitar(erro);
       else resolver(resultado);
     };
@@ -75,7 +76,21 @@ export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
         vazio.textContent = 'Nenhuma tela ou janela encontrada.';
         lista.append(vazio);
       }
-      for (const f of lista_) lista.append(criarOpcao(f));
+      const telas = lista_.filter((f) => f.tipo === 'tela');
+      const janelas = lista_.filter((f) => f.tipo !== 'tela');
+      for (const [nome, grupo] of [['Telas', telas], ['Janelas', janelas]]) if (grupo.length) lista.append(criarGrupo(nome, grupo));
+    };
+
+    const criarGrupo = (nome, grupo) => {
+      const secao = document.createElement('section');
+      secao.className = 'grupo-fontes';
+      const cabecalho = document.createElement('h3');
+      cabecalho.textContent = nome;
+      const opcoes = document.createElement('div');
+      opcoes.className = 'opcoes';
+      opcoes.append(...grupo.map(criarOpcao));
+      secao.append(cabecalho, opcoes);
+      return secao;
     };
 
     const criarOpcao = (f) => {

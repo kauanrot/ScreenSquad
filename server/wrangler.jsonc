@@ -1,6 +1,7 @@
 // Servidor de sinalizacao do ScreenSquad na Cloudflare.
 // Local: npm run dev (ws://localhost:8787/ws). Publicar: npm run deploy.
 // Chaves do TURN: npx wrangler secret put TURN_KEY_ID / TURN_API_TOKEN
+// Avisos no Discord (opcional): npx wrangler secret put DISCORD_WEBHOOK
 {
   "name": "screensquad",
   "main": "src/index.js",

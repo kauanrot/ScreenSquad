@@ -73,8 +73,8 @@ test('entrar recebe participantes e avisa', async () => {
   const mb = await entrar(b, ma.codigo, 'Bia');
   assert.equal(mb.tipo, 'entrou');
   assert.equal(mb.codigo, ma.codigo);
-  assert.deepEqual(mb.participantes, [{ id: ma.id, apelido: 'Ana' }]);
-  assert.deepEqual(a.ultima(), { tipo: 'chegou', id: mb.id, apelido: 'Bia' });
+  assert.deepEqual(mb.participantes, [{ id: ma.id, apelido: 'Ana', perfil: null, foto: 0, cor: null }]);
+  assert.deepEqual(a.ultima(), { tipo: 'chegou', id: mb.id, apelido: 'Bia', perfil: null, foto: 0, cor: null });
 });
 
 test('entrar com codigo sem hifen', async () => {
@@ -208,7 +208,7 @@ test('mensagem grande e ignorada', async () => {
   await b.mandar({ tipo: 'entrar', codigo: ma.codigo, apelido: 'B'.repeat(70000) });
   assert.deepEqual(b.recebidas, []);
   const mb = await entrar(b, ma.codigo, 'Bia');
-  assert.deepEqual(a.ultima(), { tipo: 'chegou', id: mb.id, apelido: 'Bia' });
+  assert.deepEqual(a.ultima(), { tipo: 'chegou', id: mb.id, apelido: 'Bia', perfil: null, foto: 0, cor: null });
 });
 
 test('segundo criar na mesma conexao e ignorado', async () => {
@@ -304,11 +304,11 @@ test('voltar com id e chave certos tira a conexao antiga', async () => {
   await b2.mandar({ tipo: 'entrar', codigo: ma.codigo, apelido: 'Bia', voltando: { id: mb.id, chave: mb.chave } });
   const mb2 = b2.ultima();
   assert.equal(mb2.tipo, 'entrou');
-  assert.deepEqual(mb2.participantes, [{ id: ma.id, apelido: 'Ana' }]);
+  assert.deepEqual(mb2.participantes, [{ id: ma.id, apelido: 'Ana', perfil: null, foto: 0, cor: null }]);
   assert.equal(b.fechada, true);
   assert.deepEqual(a.recebidas.slice(-2), [
     { tipo: 'saiu', id: mb.id },
-    { tipo: 'chegou', id: mb2.id, apelido: 'Bia' },
+    { tipo: 'chegou', id: mb2.id, apelido: 'Bia', perfil: null, foto: 0, cor: null },
   ]);
 });
 

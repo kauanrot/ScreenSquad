@@ -1,5 +1,6 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 GlobalRegistrator.register();
+Element.prototype.animate = undefined; // fecha na hora; a saida animada e de animacao.test
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +24,8 @@ const limpar = (nome) => linha(nome).querySelector('.limpar');
 const teclar = (code, key, extra = {}) =>
   document.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true, ...extra }));
 const pronto = () => document.querySelector('.painel-atalhos .pronto').click();
-const seletorTela = () => document.querySelector('.painel-atalhos select.tela-atalho');
+const botoesTela = () => [...document.querySelectorAll('.painel-atalhos .tela-atalho')];
+const telaMarcada = () => botoesTela().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
 
 test('mostra as tres linhas com o atalho de cada uma', () => {
   abrirPainelAtalhos({ atalhos: { ...VAZIO, falar: V }, telas: TELAS, telaPadrao: 0 });
@@ -105,17 +107,17 @@ test('a mesma tecla em outro atalho sai de la', async () => {
 test('telas viram Tela 1, Tela 2 e comecam na escolhida', async () => {
   const p = abrirPainelAtalhos({ atalhos: VAZIO, telas: Promise.resolve(TELAS), telaPadrao: 1 });
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual([...seletorTela().options].map((o) => o.textContent), ['Tela 1', 'Tela 2']);
-  assert.equal(seletorTela().value, '1');
-  seletorTela().value = '0';
-  seletorTela().dispatchEvent(new Event('change'));
+  assert.deepEqual(botoesTela().map((b) => b.textContent), ['Tela 1', 'Tela 2']);
+  assert.deepEqual(telaMarcada(), ['Tela 2']);
+  botoesTela()[0].click();
+  assert.deepEqual(telaMarcada(), ['Tela 1']);
   pronto();
   assert.equal((await p).telaPadrao, 0);
 });
 
 test('sem telas listadas fica so a Tela 1', () => {
   abrirPainelAtalhos({ atalhos: VAZIO, telas: [], telaPadrao: 3 });
-  assert.deepEqual([...seletorTela().options].map((o) => o.textContent), ['Tela 1']);
+  assert.deepEqual(botoesTela().map((b) => b.textContent), ['Tela 1']);
 });
 
 test('Esc fora de definir fecha o painel e devolve o que mudou', async () => {
@@ -133,4 +135,23 @@ test('nao mexe nos atalhos recebidos', async () => {
   pronto();
   await p;
   assert.equal(atalhos.falar, V);
+});
+
+test('enquanto a lista de telas carrega, fechar mantem a tela salva', async () => {
+  const p = abrirPainelAtalhos({ atalhos: VAZIO, telas: new Promise(() => {}), telaPadrao: 1 });
+  assert.equal(botoesTela()[0].disabled, true);
+  pronto();
+  assert.equal((await p).telaPadrao, 1);
+});
+
+test('se a lista de telas falhar, a tela salva continua', async () => {
+  const p = abrirPainelAtalhos({ atalhos: VAZIO, telas: Promise.reject(new Error('x')), telaPadrao: 1 });
+  await new Promise((r) => setTimeout(r, 0));
+  pronto();
+  assert.equal((await p).telaPadrao, 1);
+});
+
+test('cada atalho explica o que faz', () => {
+  abrirPainelAtalhos({ atalhos: VAZIO, telas: TELAS, telaPadrao: 0 });
+  assert.equal(linha('falar').querySelector('.explica-atalho').textContent, 'Abre só enquanto você segura');
 });

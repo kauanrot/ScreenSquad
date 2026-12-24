@@ -1,10 +1,14 @@
 // Worker + Durable Object: so liga o Protocolo ao Cloudflare.
-// Regras ficam em protocolo.js, salas.js, limite.js e turn.js (com testes).
+// Regras ficam em protocolo.js, servidores.js, perfis.js, cadastro.js, salas.js, limite.js,
+// turn.js, avisos-discord.js e rotina.js (com testes).
 
 import { DurableObject } from 'cloudflare:workers';
 import { Protocolo, ipDoCliente } from './protocolo.js';
+import { Cadastro } from './cadastro.js';
 import { LimiteTentativas } from './limite.js';
 import { gerarIceServers } from './turn.js';
+import { avisoPessoaNova, criarAvisos } from './avisos-discord.js';
+import { proximaRotina, rodarRotina } from './rotina.js';
 
 export default {
   async fetch(request, env) {
@@ -20,7 +24,14 @@ export default {
 };
 
 // A conexao como o Protocolo enxerga: a etiqueta sobrevive a hibernacao.
+// Sempre o mesmo objeto para o mesmo socket: o Protocolo compara com ===.
+const conhecidas = new WeakMap();
 function conexao(ws) {
+  if (!conhecidas.has(ws)) conhecidas.set(ws, embrulhar(ws));
+  return conhecidas.get(ws);
+}
+
+function embrulhar(ws) {
   return {
     get dados() {
       return ws.deserializeAttachment();
@@ -50,15 +61,28 @@ export class Central extends DurableObject {
     super(ctx, env);
     // o ping do app e respondido sem acordar o objeto (nao gasta cota)
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"tipo":"ping"}', '{"tipo":"pong"}'));
+    this.cadastro = new Cadastro(ctx.storage.sql);
+    this.enviarAviso = criarAvisos(env.DISCORD_WEBHOOK);
     this.protocolo = new Protocolo({
       conexoes: () =>
         ctx
           .getWebSockets()
           .filter((ws) => ws.readyState === WebSocket.OPEN)
           .map(conexao),
+      cadastro: this.cadastro,
       limite: new LimiteTentativas(),
       obterIceServers: () => gerarIceServers(env.TURN_KEY_ID, env.TURN_API_TOKEN),
+      // sem esperar: o app nunca depende do Discord
+      aoPessoaNova: (perfil) => this.enviarAviso && ctx.waitUntil(this.enviarAviso(avisoPessoaNova(perfil))),
     });
+    ctx.blockConcurrencyWhile(async () => {
+      if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(proximaRotina(Date.now()));
+    });
+  }
+
+  async alarm() {
+    const proxima = await rodarRotina({ cadastro: this.cadastro, enviar: this.enviarAviso, agora: Date.now() });
+    await this.ctx.storage.setAlarm(proxima);
   }
 
   async fetch(request) {

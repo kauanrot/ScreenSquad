@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Editar perfil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap">
+<style>
+body{margin:0}
+input::placeholder{color:#A3A6AB;opacity:1}
+a{color:inherit}a:hover{color:inherit}
+button,input{font:inherit;color:inherit}
+button,a{cursor:pointer;transition:transform 140ms cubic-bezier(.23,1,.32,1),filter 140ms ease}
+button:hover,a:hover{filter:brightness(1.08)}
+button:active,a:active{transform:scale(.98)}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+input[type=range]{accent-color:currentColor;margin:0;min-width:0}
+@media (prefers-reduced-motion: reduce){button,a{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 760px; box-sizing: border-box; overflow: hidden; background: #1A1B1D; color: #F1F1EF; font-family: 'Instrument Sans', sans-serif; font-size: 16px; line-height: 1.4">
+
+<div style="position: absolute; left: 500px; top: 0; width: 780px; height: 760px; overflow: hidden"><img src="/_blob/8ff40eb80fbe03c5c90a82d167c9b479" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 54% center; display: block"><div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(90deg, #1A1B1D, rgba(26,27,29,0) 45%)"></div></div>
+<div style="position: absolute; left: 72px; top: 0; width: 392px; height: 760px; display: flex; flex-direction: column; justify-content: center"><h1 style="margin: 0 0 8px; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -1px">Editar perfil</h1>
+<div style="display: flex; align-items: center; gap: 20px; margin: 20px 0 24px"><span style="flex: none; width: 96px; height: 96px; border-radius: 48px; overflow: hidden; background: #45484D; color: #F1F1EF; display: flex; align-items: center; justify-content: center; font-size: 38px; font-weight: 600; "><img src="/_blob/e03eb4567ca20dcbe459004965c635f1" alt="" style="width: 100%; height: 100%; object-fit: cover; object-position: center"></span><div style="display: flex; flex-direction: column; align-items: flex-start"><button style="height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #2B2D30; font-weight: 600; display: flex; align-items: center; gap: 10px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l2-3h4l2 3h4v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Trocar foto</button><button style="height: 44px; padding: 0; border: 0; background: transparent; color: #B9BBBE; text-decoration: underline; text-underline-offset: 4px">Ficar sem foto</button></div></div>
+<label for="nm" style="margin: 0 0 8px; color: #B9BBBE">Nome</label><input id="nm" defaultValue="Léo" placeholder="" style="box-sizing: border-box; width: 100%; height: 54px; padding: 0 16px; border: 1px solid #74777C; border-radius: 8px; background: #1A1B1D; font-size: 17px; ">
+<div style="display: grid; grid-template-columns: 1fr 1.7fr; gap: 8px; margin-top: 20px"><a href="S-inicio.dc.html" style="height: 54px; padding: 0 24px; border-radius: 8px; background: #2B2D30; color: #F1F1EF; text-decoration: none; display: flex; align-items: center; justify-content: center; font-weight: 600">Voltar</a><a href="S-inicio.dc.html" style="height: 54px; border-radius: 8px; background: #E9B765; color: #1A1B1D; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 600">Salvar</a></div>
+<h2 style="margin: 40px 0 6px; font-size: 17px; font-weight: 600">Usar em outro PC</h2><p style="margin: 0 0 14px; color: #B9BBBE">Copie sua chave e cole no outro PC. Quem tiver essa chave entra como você, então não mostre a ninguém.</p><div><button style="height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #2B2D30; font-weight: 600; ">Copiar chave</button></div></div><div style="position: absolute; left: 72px; top: 36px; font-size: 20px; font-weight: 600; letter-spacing: -.4px">ScreenSquad</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

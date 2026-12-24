@@ -4,6 +4,7 @@
 // frente e o processo principal (teclado.js); aqui so ha regra.
 
 export const NOMES_ATALHO = { mutar: 'Mutar microfone', falar: 'Apertar para falar', tela: 'Compartilhar tela' };
+export const EXPLICA_ATALHO = { mutar: 'Liga e desliga', falar: 'Abre só enquanto você segura', tela: 'Começa e para' };
 
 // KeyboardEvent.code (tecla fisica, igual em qualquer layout) -> codigo virtual do Windows
 const CODIGOS = {
@@ -16,7 +17,7 @@ const CODIGOS = {
   BracketLeft: 0xdb, Backslash: 0xdc, BracketRight: 0xdd, Quote: 0xde, IntlBackslash: 0xe2, IntlRo: 0xc1,
 };
 const NOMES_FIXOS = {
-  Space: 'Espaco', Tab: 'Tab', Enter: 'Enter', Backspace: 'Backspace', CapsLock: 'Caps Lock',
+  Space: 'Espaço', Tab: 'Tab', Enter: 'Enter', Backspace: 'Backspace', CapsLock: 'Caps Lock',
   PageUp: 'Page Up', PageDown: 'Page Down', End: 'End', Home: 'Home',
   ArrowLeft: 'Seta esquerda', ArrowUp: 'Seta cima', ArrowRight: 'Seta direita', ArrowDown: 'Seta baixo',
   Insert: 'Insert', Delete: 'Delete', Pause: 'Pause', ScrollLock: 'Scroll Lock',
@@ -50,7 +51,7 @@ export function atalhoDoTeclado(evento) {
 }
 
 // MouseEvent.button -> codigo virtual (so meio e laterais; esquerdo e direito sao do jogo)
-const MOUSE = { 1: [0x04, 'Botao do meio'], 3: [0x05, 'Mouse 4'], 4: [0x06, 'Mouse 5'] };
+const MOUSE = { 1: [0x04, 'Botão do meio'], 3: [0x05, 'Mouse 4'], 4: [0x06, 'Mouse 5'] };
 
 export function atalhoDoMouse(evento) {
   const botao = MOUSE[evento.button];
@@ -58,9 +59,12 @@ export function atalhoDoMouse(evento) {
   return { tecla: botao[0], ctrl: false, shift: false, alt: false, nome: botao[1] };
 }
 
+// versoes ate a 0.4.2 salvavam estes nomes sem acento
+const NOMES_ANTIGOS = { Espaco: 'Espaço', 'Botao do meio': 'Botão do meio' };
+
 export function textoAtalho(atalho) {
   if (!atalho) return 'Nenhum';
-  return [atalho.ctrl && 'Ctrl', atalho.shift && 'Shift', atalho.alt && 'Alt', atalho.nome].filter(Boolean).join(' + ');
+  return [atalho.ctrl && 'Ctrl', atalho.shift && 'Shift', atalho.alt && 'Alt', NOMES_ANTIGOS[atalho.nome] ?? atalho.nome].filter(Boolean).join(' + ');
 }
 
 const valido = (a) =>

@@ -55,3 +55,13 @@ test('textoVolume em porcentagem', () => {
   assert.equal(textoVolume(0), 'Mudo');
   assert.equal(textoVolume(0.333), '33%');
 });
+
+test('volume vale pelo perfil; o salvo pelo apelido (0.4) e o valor inicial', () => {
+  const salvos = { Caio: { voz: 0.3, tela: 1 } };
+  assert.deepEqual(volumeDe(salvos, 'Caio', 'p1'), { voz: 0.3, tela: 1 });
+  const depois = mudarVolume(salvos, 'Caio', 'tela', 0.5, 'p1');
+  assert.deepEqual(depois, { ...salvos, p1: { voz: 0.3, tela: 0.5 } });
+  // mudou de nome: o volume continua o dele; outro Caio nao pega o volume do p1
+  assert.deepEqual(volumeDe(depois, 'Caio Novo', 'p1'), { voz: 0.3, tela: 0.5 });
+  assert.deepEqual(volumeDe(depois, 'Caio', 'p2'), { voz: 0.3, tela: 1 });
+});

@@ -10,48 +10,165 @@
 <body>
   <div id="aviso" class="aviso" hidden></div>
 
-  <section id="tela-apelido" class="tela centro" hidden>
-    <h1>ScreenSquad</h1>
-    <form id="form-apelido" class="cartao">
-      <label for="campo-apelido">Como seus amigos vao te ver?</label>
-      <input id="campo-apelido" maxlength="20" placeholder="Seu apelido" autocomplete="off" required>
-      <button type="submit" class="primario">Continuar</button>
+  <section id="tela-perfil" class="tela entrada" data-modo="primeira" hidden>
+    <div class="marca">ScreenSquad</div>
+    <form id="form-perfil" class="coluna">
+      <h1 id="titulo-perfil">Quem é você?</h1>
+      <p class="explica so-primeira">Seus amigos vão ver você assim.</p>
+      <div class="linha-foto">
+        <span id="previa-perfil" class="previa"><span id="avatar-perfil" class="avatar"></span></span>
+        <div class="botoes-foto">
+          <button id="botao-foto" type="button" class="secundario">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            <span id="texto-foto">Escolher foto</span>
+          </button>
+          <button id="botao-sem-foto" type="button" class="link" hidden>Ficar sem foto</button>
+        </div>
+        <input id="arquivo-foto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Foto" hidden>
+      </div>
+      <label for="campo-apelido">Nome</label>
+      <input id="campo-apelido" maxlength="20" autocomplete="off" required>
+      <div class="rotulo">Cor do seu quadro</div>
+      <div id="cores-perfil" class="cores"></div>
+      <div class="confirmar">
+        <button id="botao-voltar-perfil" type="button" class="secundario so-editar">Voltar</button>
+        <button id="botao-salvar-perfil" type="submit" class="primario">Entrar</button>
+      </div>
+      <p class="nota so-primeira">Sem e-mail e sem senha. O dono do app recebe seu nome e os dias em que você usou.</p>
+      <label class="opcao-som opcao-animacoes so-editar"><input id="opcao-animacoes" type="checkbox"><span>Animações do app</span></label>
+      <div class="outro-pc so-editar">
+        <h2>Imagem de fundo</h2>
+        <p>Aparece só para você, nas telas de entrada.</p>
+        <div class="botoes-fundo">
+          <button id="botao-fundo" type="button" class="secundario">Trocar imagem</button>
+          <button id="botao-fundo-original" type="button" class="link" hidden>Voltar para a original</button>
+        </div>
+        <input id="arquivo-fundo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Imagem de fundo" hidden>
+      </div>
+      <div class="outro-pc so-editar">
+        <h2>Usar em outro PC</h2>
+        <p>Copie sua chave e cole no outro PC. Quem tiver essa chave entra como você, então não mostre a ninguém.</p>
+        <button id="botao-copiar-chave" type="button" class="secundario">Copiar chave</button>
+      </div>
+    </form>
+    <button id="botao-ja-uso" class="link pe">Já uso em outro PC</button>
+  </section>
+
+  <section id="tela-chave" class="tela entrada" hidden>
+    <div class="marca">ScreenSquad</div>
+    <form id="form-chave" class="coluna">
+      <h1>Já uso em outro PC</h1>
+      <p class="explica">No outro PC, abra Editar perfil e clique em Copiar chave. Depois cole aqui: este PC passa a usar aquele nome, aquela foto e aquela cor.</p>
+      <label for="campo-chave">Chave</label>
+      <input id="campo-chave" type="password" autocomplete="off" required>
+      <div class="confirmar com-voltar">
+        <button id="botao-voltar-chave" type="button" class="secundario">Voltar</button>
+        <button id="botao-usar-chave" type="submit" class="primario">Usar essa chave</button>
+      </div>
     </form>
   </section>
 
-  <section id="tela-inicio" class="tela centro" hidden>
-    <h1>ScreenSquad</h1>
-    <p class="saudacao">Ola, <strong id="nome-apelido"></strong> · <button id="botao-trocar-apelido" class="link">trocar apelido</button></p>
-    <div class="cartao">
-      <button id="botao-criar" class="primario">Criar sessao</button>
-      <div class="separador">ou</div>
-      <form id="form-entrar" class="linha">
-        <input id="campo-codigo" maxlength="9" placeholder="Codigo (ex.: K7P-2QX)" autocomplete="off" required>
-        <button id="botao-entrar" type="submit">Entrar</button>
-      </form>
+  <section id="tela-inicio" class="tela entrada" hidden>
+    <div class="marca">ScreenSquad</div>
+    <div class="coluna">
+      <div class="eu">
+        <span id="meu-avatar" class="avatar"></span>
+        <div class="eu-texto">
+          <div id="nome-apelido" class="meu-nome"></div>
+          <button id="botao-editar-perfil" class="link">Editar perfil</button>
+        </div>
+      </div>
+      <div id="bloco-servidor" class="bloco" hidden>
+        <div class="servidor">
+          <span id="emblema-inicio" class="emblema" aria-hidden="true"></span>
+          <div class="servidor-texto">
+            <h1 id="nome-servidor"></h1>
+            <div id="linha-quem-esta" class="quem-esta"><span id="avatares-dentro" class="avatares"></span><span id="quem-esta"></span></div>
+          </div>
+        </div>
+        <button id="botao-entrar-servidor" class="primario">Entrar no servidor</button>
+        <div class="linha-codigo">
+          <span><span class="rotulo-codigo">Código do servidor</span><span id="codigo-inicio" class="codigo"></span></span>
+          <button id="botao-copiar-inicio" class="secundario">Copiar</button>
+        </div>
+      </div>
+      <div id="bloco-sem-servidor" class="bloco" hidden>
+        <h1 id="titulo-inicio">Crie seu servidor</h1>
+        <p id="explica-inicio" class="explica"></p>
+        <button id="botao-criar" class="primario">Criar servidor</button>
+        <form id="form-codigo">
+          <label id="rotulo-codigo" for="campo-codigo">Já tem o código de um servidor?</label>
+          <div class="linha">
+            <input id="campo-codigo" maxlength="15" placeholder="K7P2Q-XM4RT" autocomplete="off" required>
+            <button id="botao-usar-codigo" type="submit">Entrar</button>
+          </div>
+        </form>
+      </div>
+      <p id="estado-conexao" class="nota" role="status" hidden></p>
+      <div id="atualizacao" class="atualizacao" hidden>
+        <span id="texto-atualizacao"></span>
+        <button id="botao-atualizar" class="link">Reiniciar e atualizar</button>
+      </div>
     </div>
-    <div id="atualizacao" class="atualizacao" hidden>
-      <span id="texto-atualizacao"></span>
-      <button id="botao-atualizar" class="pequeno">Reiniciar e atualizar</button>
+    <div id="acoes-servidor" class="pe acoes" hidden>
+      <button id="botao-gerir" class="link"></button>
+      <button id="botao-usar-outro" class="link">Usar outro código</button>
     </div>
   </section>
 
+  <section id="tela-criar" class="tela entrada" hidden>
+    <div class="marca">ScreenSquad</div>
+    <form id="form-criar" class="coluna">
+      <h1>Criar servidor</h1>
+      <p class="explica">Dá para mudar tudo isso depois.</p>
+      <label for="campo-nome-servidor">Nome do servidor</label>
+      <div class="linha-nome">
+        <span id="emblema-criar" class="emblema" aria-hidden="true"></span>
+        <input id="campo-nome-servidor" maxlength="30" autocomplete="off">
+      </div>
+      <span class="rotulo">Cor</span>
+      <div id="cores-criar" class="cores"></div>
+      <div class="confirmar com-voltar">
+        <button id="botao-voltar-criar" type="button" class="secundario">Voltar</button>
+        <button id="botao-criar-servidor" type="submit" class="primario">Criar servidor</button>
+      </div>
+    </form>
+  </section>
+
   <section id="tela-sala" class="tela sala" hidden>
-    <header class="topo">
-      <span class="rotulo">Sala</span>
-      <span id="codigo-sala" class="codigo"></span>
-      <button id="botao-copiar" class="pequeno">Copiar</button>
-      <button id="botao-atalhos" class="pequeno atalhos">Atalhos</button>
-    </header>
     <main id="grade" class="grade"></main>
+    <div id="convite" class="convite" hidden>
+      <span id="avatar-convite" class="avatar"></span>
+      <h1 id="titulo-convite"></h1>
+      <p>O código é sempre este. Cada um cola uma vez e o app guarda.</p>
+      <div class="linha-convite">
+        <span id="codigo-convite" class="codigo"></span>
+        <button id="botao-copiar-convite" class="primario">Copiar código</button>
+      </div>
+    </div>
     <div id="sons" hidden></div>
-    <nav id="barra" class="barra">
-      <button id="botao-microfone" class="controle" aria-pressed="false">Microfone</button>
-      <button id="botao-camera" class="controle" aria-pressed="false">Camera</button>
-      <button id="botao-tela" class="controle" aria-pressed="false">Tela</button>
-      <button id="botao-sair-tela-cheia" class="controle so-tela-cheia">Sair da tela cheia</button>
-      <button id="botao-sair" class="controle perigo">Sair</button>
+    <div id="quem-fala" class="quem-fala" hidden></div>
+    <header class="topo">
+      <div class="servidor">
+        <span id="emblema-sala" class="emblema" aria-hidden="true"></span>
+        <div class="servidor-texto">
+          <div id="nome-sala" class="nome-sala"></div>
+          <div id="legenda" class="legenda"></div>
+        </div>
+      </div>
+      <button id="botao-membros" class="botao-membros" aria-expanded="false" aria-controls="painel-membros"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3.5 3.5 0 0 1 0 6M17 14a6 6 0 0 1 4 6"/></svg>Membros</button>
+    </header>
+    <nav id="barra" class="barra" aria-label="Controles da sala">
+      <button id="botao-microfone" class="controle" aria-label="Microfone" title="Microfone" aria-pressed="false"><svg class="icone ligado" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg class="icone desligado" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path d="M4 4l16 16"/></svg></button>
+      <button id="botao-camera" class="controle" aria-label="Câmera" title="Câmera" aria-pressed="false"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 11l6-3v8l-6-3"/></svg></button>
+      <button id="botao-tela" class="controle" aria-label="Compartilhar tela" title="Compartilhar tela" aria-pressed="false"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
+      <button id="botao-volume" class="controle separado" aria-label="Volume dos amigos" title="Volume dos amigos" aria-expanded="false" aria-controls="painel-volume"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6"/></svg></button>
+      <button id="botao-tela-cheia" class="controle" aria-label="Tela cheia" title="Tela cheia" aria-pressed="false"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+      <button id="botao-atalhos" class="controle" aria-label="Atalhos" title="Atalhos"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+      <button id="botao-sair" class="controle perigo" aria-label="Sair da sala" title="Sair da sala"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg></button>
     </nav>
+    <div id="painel-volume" class="painel-volume" role="group" aria-label="Volume dos amigos" hidden></div>
+    <aside id="painel-membros" class="painel-membros" aria-label="Membros" hidden></aside>
   </section>
 
   <script type="module" src="js/principal.js"></script>

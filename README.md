@@ -2,13 +2,13 @@
 
 Programa para Windows para 2 a 5 amigos se verem e se ouvirem enquanto jogam, cada um na sua casa: tela (com som do PC), camera e microfone. Sem contas, sem chat, sem historico.
 
-Versao atual: **v0.4** — tela fluida jogando, atalhos (mutar, apertar para falar, compartilhar a tela), volume de cada amigo, destaque de quem fala, volta automatica para a sala, atualizacao automatica e som so do programa compartilhado. Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
+Versao atual: **v0.5** — visual novo, perfil com nome, foto e cor, servidor fixo com codigo que nao muda, animacoes e imagem de fundo a escolha. Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
 
 ## Instalar (para quem so vai usar)
 
 1. Baixe o `ScreenSquad-Setup-<versao>.exe` em [Releases](https://github.com/kauanrot/ScreenSquad/releases).
 2. Abra o arquivo. Como o instalador nao e assinado, o Windows mostra **"O Windows protegeu o computador"**: clique em **Mais informacoes** e depois em **Executar assim mesmo**.
-3. Abra o ScreenSquad pelo menu Iniciar, digite um apelido e crie ou entre numa sessao.
+3. Abra o ScreenSquad pelo menu Iniciar, diga seu nome (e uma foto, se quiser) e crie seu servidor ou cole o codigo do servidor de um amigo.
 
 Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica sempre no ar.
 
@@ -16,15 +16,20 @@ Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica 
 
 - **Microfone** e **Camera** comecam desligados.
 - **Tela** abre o seletor de telas e janelas. Em **Qualidade**, escolha 720p ou 1080p, 30 ou 60 fps, antes de clicar na tela ou janela; embaixo aparece quanto de upload ela gasta por amigo assistindo. O app lembra a ultima escolha. A caixa **Incluir som** manda o som junto. Ao escolher uma **janela** (um jogo, o navegador), vai so o som daquele programa: sem a voz do Discord, sem notificacoes (no navegador vao todas as abas dele, porque para o Windows ele e um programa so). Na **tela inteira** vai o som do PC; no Windows 11 o som do proprio ScreenSquad (a voz dos amigos) fica de fora, entao ninguem ouve eco da propria voz.
-- **Volume de cada amigo:** passe o mouse no quadro dele e clique no botao de volume (ao lado do de tela cheia). **Voz** e **Som da tela** vao de 0 a 100% e mudam so para voce. O volume fica salvo pelo apelido e vale de novo na proxima sala.
+- **Perfil:** nome, foto e cor, sem e-mail e sem senha (**Editar perfil**, na tela inicial). Para usar o mesmo perfil em outro PC, clique em **Copiar chave** e cole la em **Ja uso em outro PC**. Quem tiver a chave entra como voce: nao mostre a ninguem.
+- **Animacoes e imagem de fundo:** tambem em **Editar perfil**. A imagem aparece so para voce e fica no seu PC.
+- **Servidor:** um lugar fixo para voce e seus amigos, com um codigo que nao muda. Quem cria escolhe o nome e a cor; cada amigo cola o codigo uma vez e depois so clica em **Entrar no servidor**. Cada pessoa tem um servidor. O botao **Membros** mostra quem esta la e o codigo.
+- **Dono do servidor:** em **Editar servidor**, muda nome e cor, troca o codigo, remove membro, passa para outro dono ou exclui.
+- **Volume de cada amigo:** clique no botao de volume, na barra de baixo: todos os amigos aparecem no mesmo painel. **Voz** e **Som da tela** (este so enquanto a pessoa compartilha) vao de 0 a 100% e mudam so para voce. O volume fica salvo por pessoa, mesmo que ela mude de nome, e vale de novo na proxima sala.
 - **Versao nova** baixa sozinha; ela entra quando voce fecha o app, ou na hora pelo botao **Reiniciar e atualizar** na tela inicial.
-- **Quem esta falando** fica com a borda do quadro acesa em verde, inclusive voce.
+- **Quem esta falando** fica com a borda do quadro acesa, inclusive voce.
 - **Se a internet piscar**, o app avisa "Voltando para a sala..." e entra de novo sozinho na mesma sala, com microfone, camera e tela como estavam. Os amigos veem voce sair e voltar em segundos. Se nao der para voltar em 2 minutos, ele volta para o inicio.
 - **Atalhos** (no topo da sala): mutar o microfone, apertar para falar e compartilhar a tela, funcionando com o jogo na frente. Nenhum vem pronto: clique em **Definir** e aperte a tecla, a combinacao (ex.: Ctrl + Shift + M) ou o botao lateral do mouse. O atalho de tela liga e desliga sempre a mesma tela (escolha em **Tela que o atalho compartilha**), com a ultima qualidade e a ultima escolha de som. Com **apertar para falar**, o microfone so abre enquanto a tecla esta apertada. Um "toc" curto avisa quando o mutar ou a tela mudam pelo atalho; so voce ouve.
-- **Tela cheia:** passe o mouse num quadro e clique no botao do canto. A imagem ocupa o monitor inteiro e os controles flutuam embaixo, sumindo depois de 3 segundos parado. **Esc** ou **Sair da tela cheia** volta.
-- **Clique num quadro** para ampliar; clique de novo para voltar para a grade.
-- **Sair** volta para o inicio. A sala some quando o ultimo sai.
-- Maximo de 5 pessoas por sala.
+- **Tela cheia:** botao na barra de baixo (mostra quem esta grande) ou no canto de um quadro, na grade. **Esc** ou o mesmo botao volta.
+- **Imagem grande:** quando um amigo compartilha a tela, ela ocupa a janela toda sozinha e os outros viram miniaturas; clicar numa miniatura troca. Se a tela grande parar, outra que esteja aberta toma o lugar. Clicar na imagem grande volta para a grade. Depois de 3 segundos sem mexer, os controles somem e fica so o nome de quem fala.
+- **Sair** volta para o inicio. O servidor continua, com o mesmo codigo. Para deixar de ser membro: **Sair do servidor**.
+- Maximo de 5 pessoas ao mesmo tempo e 20 membros por servidor.
+- Quem ainda esta na 0.4 continua usando as sessoes de 6 letras entre si; para entrar num servidor, precisa atualizar.
 
 ---
 
@@ -94,7 +99,7 @@ Sai em `app/dist/ScreenSquad-Setup-<versao>.exe`. A versao vem do `package.json`
 
 ### Lancar uma versao (com atualizacao automatica)
 
-O app instalado procura versao nova no GitHub Releases ao abrir e a cada 6 horas, baixa sozinho e instala quando fecha (ou na hora, pelo botao **Reiniciar e atualizar** da tela inicial). Para isso cada versao precisa subir com tres arquivos de `app/dist/`:
+O app instalado procura versao nova no GitHub Releases ao abrir e a cada 5 minutos, baixa sozinho e instala quando fecha (ou na hora, pelo botao **Reiniciar e atualizar** da tela inicial). Para isso cada versao precisa subir com tres arquivos de `app/dist/`:
 
 1. Aumente `version` em `app/package.json` (ex.: `0.4.0` para `0.4.1`) e rode `npm run dist`.
 2. Crie a versao no GitHub com o instalador, o `.blockmap` e o `latest.yml`:

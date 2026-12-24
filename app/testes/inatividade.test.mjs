@@ -76,3 +76,16 @@ test('aceita outro tempo de espera', () => {
   r.andar(500);
   assert.ok(el.classList.contains('oculta'));
 });
+
+test('segurar adia o sumico e some depois que solta', () => {
+  const el = document.createElement('div');
+  const r = relogio();
+  let segurando = true;
+  const controle = ocultarAposInatividade(el, { temporizador: r, segurar: () => segurando });
+  controle.mexeu();
+  r.andar(3000);
+  assert.ok(!el.classList.contains('oculta'));
+  segurando = false;
+  r.andar(3000);
+  assert.ok(el.classList.contains('oculta'));
+});

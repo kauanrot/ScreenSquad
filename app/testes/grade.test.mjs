@@ -3,7 +3,8 @@ GlobalRegistrator.register();
 
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { Grade, escolherVisual, textoSelo } from '../renderer/js/grade.js';
+import { readFileSync } from 'node:fs';
+import { Grade, escolherVisual, textoSelo, mostrandoTela, textoLegenda, textoFalando } from '../renderer/js/grade.js';
 import { trilhaFalsa } from './falsos.mjs';
 
 let el;
@@ -30,9 +31,9 @@ test('adicionar cria um quadro com data-id e o apelido', () => {
   assert.equal(quadro('b').querySelector('.nome').textContent, 'Bia');
 });
 
-test('quadro local mostra "(voce)" e tem o video mudo', () => {
+test('quadro local mostra "(você)" e tem o video mudo', () => {
   grade.adicionar('a', 'Ana', true);
-  assert.equal(quadro('a').querySelector('.nome').textContent, 'Ana (voce)');
+  assert.equal(quadro('a').querySelector('.nome').textContent, 'Ana (você)');
   assert.equal(quadro('a').querySelector('video').muted, true);
 });
 
@@ -307,78 +308,6 @@ test('textoSelo com tela de versao antiga (sem qualidade) mostra so o apelido', 
   assert.equal(textoSelo('Caio', { tela: true, qualidade: 'xyz' }), 'Caio');
 });
 
-// --- volume de cada amigo ---
-
-const botaoVolume = (id) => quadro(id).querySelector('.botao-volume');
-const painelVolume = (id) => quadro(id).querySelector('.painel-volume');
-const controle = (id, tipo) => quadro(id).querySelector(`.linha-volume[data-volume="${tipo}"] input`);
-const valor = (id, tipo) => quadro(id).querySelector(`.linha-volume[data-volume="${tipo}"] .valor-volume`).textContent;
-
-test('quadro de amigo tem botao de volume; o proprio nao', () => {
-  grade.adicionar('a', 'Ana', true);
-  grade.adicionar('b', 'Bia', false);
-  assert.equal(quadro('a').querySelector('.botao-volume'), null);
-  assert.ok(botaoVolume('b'));
-});
-
-test('painel de volume tem Voz e Som da tela, comecando em 100%', () => {
-  grade.adicionar('b', 'Bia', false);
-  assert.deepEqual(
-    [...painelVolume('b').querySelectorAll('.nome-volume')].map((n) => n.textContent),
-    ['Voz', 'Som da tela'],
-  );
-  assert.equal(controle('b', 'voz').value, '100');
-  assert.equal(valor('b', 'tela'), '100%');
-});
-
-test('botao de volume abre e fecha o painel sem ampliar o quadro', () => {
-  grade.adicionar('b', 'Bia', false);
-  assert.equal(painelVolume('b').hidden, true);
-  botaoVolume('b').click();
-  assert.equal(painelVolume('b').hidden, false);
-  assert.equal(grade.ampliadoId, null);
-  botaoVolume('b').click();
-  assert.equal(painelVolume('b').hidden, true);
-});
-
-test('clicar dentro do painel nao amplia o quadro', () => {
-  grade.adicionar('b', 'Bia', false);
-  botaoVolume('b').click();
-  painelVolume('b').click();
-  assert.equal(grade.ampliadoId, null);
-});
-
-test('painel fecha quando o mouse sai do quadro', () => {
-  grade.adicionar('b', 'Bia', false);
-  botaoVolume('b').click();
-  quadro('b').dispatchEvent(new MouseEvent('mouseleave'));
-  assert.equal(painelVolume('b').hidden, true);
-});
-
-test('mexer no controle avisa o volume de 0 a 1 e atualiza o texto', () => {
-  const mudancas = [];
-  document.body.innerHTML = '<div id="grade"></div>';
-  el = document.getElementById('grade');
-  grade = new Grade(el, () => new MediaStream(), { aoMudarVolume: (...a) => mudancas.push(a) });
-  grade.adicionar('b', 'Bia', false);
-  controle('b', 'tela').value = '40';
-  controle('b', 'tela').dispatchEvent(new Event('input'));
-  assert.deepEqual(mudancas, [['b', 'tela', 0.4]]);
-  assert.equal(valor('b', 'tela'), '40%');
-});
-
-test('mostrarVolume poe os controles no volume salvo', () => {
-  grade.adicionar('b', 'Bia', false);
-  grade.mostrarVolume('b', { voz: 0.3, tela: 0 });
-  assert.equal(controle('b', 'voz').value, '30');
-  assert.equal(valor('b', 'voz'), '30%');
-  assert.equal(valor('b', 'tela'), 'Mudo');
-});
-
-test('mostrarVolume de quem nao existe nao quebra', () => {
-  grade.mostrarVolume('x', { voz: 0.3, tela: 0 });
-});
-
 // --- destaque de quem fala ---
 
 test('mostrarFalando acende e apaga a borda do quadro', () => {
@@ -391,4 +320,329 @@ test('mostrarFalando acende e apaga a borda do quadro', () => {
 
 test('mostrarFalando de quem nao existe nao quebra', () => {
   grade.mostrarFalando('x', true);
+});
+
+// --- palco: a imagem grande, com as miniaturas embaixo ---
+
+const palco = () => el.querySelector('.palco');
+
+function comAvisos() {
+  el.innerHTML = '';
+  const chamadas = { grande: [], sair: 0 };
+  const g = new Grade(el, () => new MediaStream(), {
+    aoMudarGrande: (id) => chamadas.grande.push(id),
+    aoSairTelaCheia: () => chamadas.sair++,
+  });
+  for (const [id, nome, local] of [['a', 'Ana', true], ['b', 'Bia', false], ['c', 'Caio', false]]) g.adicionar(id, nome, local);
+  return { g, chamadas };
+}
+const compartilhar = (g, id) => {
+  const t = trilhaFalsa('video');
+  g.mostrarVideo(id, t);
+  g.mostrarTela(id, true);
+};
+const parar = (g, id, camera = null) => {
+  g.mostrarVideo(id, camera);
+  g.mostrarTela(id, false);
+};
+
+test('sem ninguem grande o palco fica escondido', () => {
+  grade.adicionar('b', 'Bia', false);
+  assert.equal(palco().hidden, true);
+});
+
+test('ampliar mostra no palco o mesmo video do quadro, sempre mudo', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.mostrarVideo('b', trilhaFalsa('video'));
+  grade.ampliar('b');
+  assert.equal(palco().hidden, false);
+  const video = palco().querySelector('video');
+  assert.equal(video.srcObject, quadro('b').querySelector('video').srcObject);
+  assert.equal(video.muted, true);
+  assert.equal(video.hidden, false);
+  assert.equal(streamsCriados.length, 1);
+});
+
+test('ampliar quem esta sem video mostra a inicial no palco', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.ampliar('b');
+  assert.equal(palco().querySelector('video').hidden, true);
+  assert.equal(palco().querySelector('.inicial').hidden, false);
+  assert.equal(palco().querySelector('.inicial').textContent, 'B');
+});
+
+test('o palco acompanha a troca do video e solta o antigo ao voltar para a grade', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.ampliar('b');
+  grade.mostrarVideo('b', trilhaFalsa('video'));
+  assert.equal(palco().querySelector('video').hidden, false);
+  grade.ampliar(null);
+  assert.equal(palco().querySelector('video').srcObject, null);
+});
+
+test('clicar no palco volta para a grade; em tela cheia nao', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.ampliar('b');
+  palco().click();
+  assert.equal(grade.ampliadoId, null);
+  grade.entrarTelaCheia('b');
+  palco().click();
+  assert.equal(grade.ampliadoId, 'b');
+});
+
+test('o palco nao entra na ordem nem na conta dos quadros', () => {
+  grade.adicionar('a', 'Ana', true);
+  grade.adicionar('b', 'Bia', false);
+  assert.deepEqual([...el.children].map((f) => f.dataset.id ?? 'palco'), ['a', 'b', 'palco']);
+  assert.equal(el.dataset.quantidade, '2');
+});
+
+test('amigo que compartilha a tela fica grande sozinho; a minha tela nao', () => {
+  const { g, chamadas } = comAvisos();
+  compartilhar(g, 'a');
+  assert.equal(g.ampliadoId, null);
+  compartilhar(g, 'b');
+  assert.equal(g.ampliadoId, 'b');
+  assert.deepEqual(chamadas.grande, ['b']);
+});
+
+test('a segunda tela nao tira a primeira', () => {
+  const { g } = comAvisos();
+  compartilhar(g, 'b');
+  compartilhar(g, 'c');
+  assert.equal(g.ampliadoId, 'b');
+});
+
+test('tela nova toma o lugar de uma camera ampliada, menos em tela cheia', () => {
+  const { g } = comAvisos();
+  g.ampliar('c');
+  compartilhar(g, 'b');
+  assert.equal(g.ampliadoId, 'b');
+  parar(g, 'b');
+  g.entrarTelaCheia('c');
+  compartilhar(g, 'b');
+  assert.equal(g.ampliadoId, 'c');
+});
+
+test('avisar de novo que a tela esta ligada nao desfaz a escolha de voltar para a grade', () => {
+  const { g } = comAvisos();
+  compartilhar(g, 'b');
+  g.ampliar(null);
+  g.mostrarTela('b', true);
+  assert.equal(g.ampliadoId, null);
+});
+
+test('a tela grande para: vai para a outra tela, ou para a grade', () => {
+  const { g } = comAvisos();
+  compartilhar(g, 'b');
+  compartilhar(g, 'c');
+  parar(g, 'b');
+  assert.equal(g.ampliadoId, 'c');
+  parar(g, 'c', trilhaFalsa('video')); // parou a tela com a camera ligada
+  assert.equal(g.ampliadoId, null);
+});
+
+test('a pessoa que estava grande sai: vai para a outra tela', () => {
+  const { g } = comAvisos();
+  compartilhar(g, 'b');
+  compartilhar(g, 'c');
+  g.remover('b');
+  assert.equal(g.ampliadoId, 'c');
+  assert.equal(palco().hidden, false);
+});
+
+test('parar uma tela que nao esta grande nao mexe na grande', () => {
+  const { g } = comAvisos();
+  compartilhar(g, 'b');
+  compartilhar(g, 'c');
+  parar(g, 'c');
+  assert.equal(g.ampliadoId, 'b');
+});
+
+test('em tela cheia, a tela que para ou sai da lugar a outra sem sair da tela cheia', () => {
+  const { g, chamadas } = comAvisos();
+  compartilhar(g, 'b');
+  compartilhar(g, 'c');
+  g.entrarTelaCheia('b');
+  parar(g, 'b');
+  assert.equal(g.telaCheiaId, 'c');
+  compartilhar(g, 'b');
+  g.remover('c');
+  assert.equal(g.telaCheiaId, 'b');
+  assert.equal(chamadas.sair, 0);
+  parar(g, 'b');
+  assert.equal(g.telaCheiaId, null);
+  assert.equal(chamadas.sair, 1);
+});
+
+test('em tela cheia, parar a tela com a camera ligada continua nela', () => {
+  const { g, chamadas } = comAvisos();
+  compartilhar(g, 'b');
+  g.entrarTelaCheia('b');
+  parar(g, 'b', trilhaFalsa('video'));
+  assert.equal(g.telaCheiaId, 'b');
+  assert.equal(chamadas.sair, 0);
+});
+
+test('em tela cheia, clicar na miniatura de outro troca a imagem', () => {
+  const { g } = comAvisos();
+  g.entrarTelaCheia('b');
+  quadro('c').click();
+  assert.equal(g.telaCheiaId, 'c');
+  assert.equal(g.ampliadoId, 'c');
+});
+
+test('mostrarTela de quem nao existe nao quebra', () => {
+  grade.mostrarTela('x', true);
+  assert.equal(grade.ampliadoId, null);
+});
+
+test('alvoTelaCheia: o grande, senao a tela de um amigo, senao quem tem video', () => {
+  const { g } = comAvisos();
+  assert.equal(g.alvoTelaCheia(), null);
+  g.mostrarVideo('c', trilhaFalsa('video'));
+  assert.equal(g.alvoTelaCheia(), 'c');
+  compartilhar(g, 'b');
+  g.ampliar(null);
+  assert.equal(g.alvoTelaCheia(), 'b');
+  g.ampliar('a');
+  assert.equal(g.alvoTelaCheia(), 'a');
+});
+
+test('sem conexao com quem esta grande aparece no palco', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.ampliar('b');
+  const aviso = palco().querySelector('.sem-conexao');
+  assert.equal(aviso.hidden, true);
+  grade.mostrarSemConexao('b', true);
+  assert.equal(aviso.hidden, false);
+  grade.ampliar(null);
+  grade.mostrarSemConexao('b', false);
+  grade.ampliar('b');
+  assert.equal(aviso.hidden, true);
+});
+
+test('quadro abre com Enter e espaco, pelo teclado', () => {
+  grade.adicionar('b', 'Bia', false);
+  assert.equal(quadro('b').tabIndex, 0);
+  quadro('b').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.equal(grade.ampliadoId, 'b');
+  quadro('b').dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+  assert.equal(grade.ampliadoId, null);
+});
+
+test('Enter no botao de tela cheia do quadro nao amplia', () => {
+  grade.adicionar('b', 'Bia', false);
+  quadro('b').querySelector('.botao-tela-cheia').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.equal(grade.ampliadoId, null);
+});
+
+test('a inicial aceita emoji e apelido vazio', () => {
+  grade.adicionar('b', '\u{1F60E} Bia', false);
+  grade.adicionar('c', '', false);
+  assert.equal(quadro('b').querySelector('.inicial').textContent, '\u{1F60E}');
+  assert.equal(quadro('c').querySelector('.inicial').textContent, '?');
+});
+
+test('mostrandoTela so com a tela ligada e a trilha presente', () => {
+  assert.equal(mostrandoTela({ tela: true }, { tela: trilhaFalsa('video') }), true);
+  assert.equal(mostrandoTela({ tela: true }, {}), false);
+  assert.equal(mostrandoTela({ tela: false }, { tela: trilhaFalsa('video') }), false);
+  assert.equal(mostrandoTela(), false);
+});
+
+test('textoLegenda diz de quem e a imagem grande', () => {
+  assert.equal(textoLegenda('Caio', { tela: true, qualidade: '1080p60' }), 'Tela de Caio, 1080p 60');
+  assert.equal(textoLegenda('Caio', { tela: true }), 'Tela de Caio');
+  assert.equal(textoLegenda('Caio', { camera: true }), 'Câmera de Caio');
+  assert.equal(textoLegenda('Caio', {}), 'Caio');
+  assert.equal(textoLegenda('Ana', { tela: true, qualidade: '720p30' }, true), 'Sua tela, 720p 30');
+  assert.equal(textoLegenda('Ana', { camera: true }, true), 'Sua câmera');
+});
+
+test('textoFalando junta os nomes de quem fala', () => {
+  assert.equal(textoFalando([]), null);
+  assert.equal(textoFalando(['Caio']), 'Caio');
+  assert.equal(textoFalando(['Caio', 'Bia']), 'Caio e Bia');
+  assert.equal(textoFalando(['Caio', 'Bia', 'Duda']), 'Caio, Bia e Duda');
+});
+
+test('foto do perfil aparece no quadro e no palco; tirar volta a inicial', () => {
+  grade.adicionar('b', 'Bia', false);
+  grade.ampliar('b');
+  grade.mostrarFoto('b', '/9j/AAAA');
+  for (const onde of [quadro('b'), palco()]) assert.ok(onde.querySelector('.inicial img'));
+  grade.mostrarFoto('b', null);
+  for (const onde of [quadro('b'), palco()]) assert.equal(onde.querySelector('.inicial').textContent, 'B');
+  grade.mostrarFoto('ninguem', null);
+});
+
+test('mudarNome troca o nome e o rotulo da tela cheia, sem perder o "(você)"', () => {
+  grade.adicionar('a', 'Caio', true);
+  grade.adicionar('b', 'Caio', false);
+  grade.mudarNome('a', 'Caio #AAAA');
+  grade.mudarNome('b', 'Caio #BBBB');
+  grade.mudarNome('ninguem', 'x');
+  assert.equal(quadro('a').querySelector('.nome').textContent, 'Caio #AAAA (você)');
+  assert.equal(quadro('b').querySelector('.nome').textContent, 'Caio #BBBB');
+  assert.equal(quadro('b').querySelector('.botao-tela-cheia').getAttribute('aria-label'), 'Tela cheia: Caio #BBBB');
+});
+
+test('ficar grande e voltar anima; trocar a imagem grande e tela cheia sao na hora', () => {
+  const elemento = document.createElement('main');
+  document.body.append(elemento);
+  const grade = new Grade(elemento, () => ({}));
+  const feitas = [];
+  const original = [Element.prototype.animate, Element.prototype.getBoundingClientRect];
+  Element.prototype.animate = function () {
+    feitas.push(this.className.split(' ')[0]);
+    return { cancel() {} };
+  };
+  // quadro grande na grade e pequeno embaixo; o palco ocupa tudo
+  Element.prototype.getBoundingClientRect = function () {
+    const lado = this.className.startsWith('palco') ? 900 : elemento.classList.contains('tem-ampliado') ? 100 : 400;
+    return { left: 0, top: 0, width: lado, height: lado };
+  };
+  try {
+    grade.adicionar('a', 'Ana', true);
+    grade.adicionar('b', 'Bia', false);
+    feitas.length = 0;
+    grade.ampliar('b');
+    assert.deepEqual(feitas.sort(), ['palco', 'quadro', 'quadro']);
+    feitas.length = 0;
+    grade.ampliar('a');
+    assert.deepEqual(feitas, []);
+    grade.ampliar(null);
+    assert.deepEqual(feitas, ['quadro', 'quadro']);
+    feitas.length = 0;
+    grade.entrarTelaCheia('b');
+    grade.sairTelaCheia();
+    assert.deepEqual(feitas, []);
+  } finally {
+    [Element.prototype.animate, Element.prototype.getBoundingClientRect] = original;
+    elemento.remove();
+  }
+});
+
+test('cor da pessoa no fundo do quadro; sem cor volta ao cinza', () => {
+  const grade = new Grade(document.createElement('main'), () => ({}));
+  grade.adicionar('a', 'Ana', false);
+  const { quadro } = grade.quadros.get('a');
+  grade.mostrarCor('a', '#5F7A66');
+  assert.ok(quadro.style.backgroundColor);
+  grade.mostrarCor('a', null);
+  assert.equal(quadro.style.backgroundColor, '');
+  grade.mostrarCor('ninguem', '#5F7A66');
+});
+
+test('quem esta grande nao repete a imagem no quadrinho: fica a foto com a cor', () => {
+  const css = readFileSync(new URL('../renderer/estilo.css', import.meta.url), 'utf8');
+  assert.match(css, /\.quadro\.ampliado video \{ display: none; \}/);
+  assert.match(css, /\.quadro\.com-video:not\(\.ampliado\) \.inicial \{ display: none; \}/);
+});
+
+test('a cor do quadro e da previa escurece nas pontas', () => {
+  const css = readFileSync(new URL('../renderer/estilo.css', import.meta.url), 'utf8');
+  assert.match(css, /\.quadro, \.previa \{ background-image: var\(--pontas\); \}/);
+  assert.match(css, /--pontas: radial-gradient\(/);
 });

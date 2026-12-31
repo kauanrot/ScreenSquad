@@ -85,3 +85,58 @@ test('amigo num servidor ou app antigo (sem perfil) entra normalmente', () => {
   ws().receber({ tipo: 'chegou', id: 'd', apelido: 'Velho' });
   assert.equal(nome('d'), 'Velho');
 });
+
+const inicial = (id) => document.querySelector(`#grade [data-id="${id}"] .inicial`);
+const cor = (id) => document.querySelector(`#grade [data-id="${id}"]`).style.backgroundColor;
+const servidorCom = (...membros) => ({ ...S, membros });
+const EU = { perfil: 'aaaa11', nome: 'Caio', foto: 1, cor: null, dentro: true };
+const BIA = { perfil: 'bbbb22', nome: 'Bia', foto: 3, cor: null, dentro: true };
+
+test('amigo muda nome, cor e foto no meio da chamada: o quadro muda sem ele sair', () => {
+  ws().receber({ tipo: 'servidor', servidor: servidorCom(EU, { ...BIA, nome: 'Bela', cor: '#E01B24', foto: 4 }) });
+  assert.equal(nome('b'), 'Bela');
+  assert.ok(cor('b'));
+  assert.ok(inicial('b').querySelector('img')); // a de antes, enquanto a nova vem
+  assert.deepEqual(mandou().at(-1), { tipo: 'foto', perfil: 'bbbb22' });
+  assert.equal(document.querySelector('#painel-volume [data-pessoa="b"] .nome-pessoa').textContent, 'Bela');
+  assert.equal(document.querySelector('#painel-volume [data-pessoa="b"] [data-volume="voz"] input').value, '30');
+  ws().receber({ tipo: 'servidor', servidor: servidorCom(EU, { ...BIA, foto: 0 }) });
+  assert.equal(inicial('b').textContent, 'B');
+  assert.equal(cor('b'), '');
+});
+
+test('editar o meu perfil dentro da chamada: muda na hora e a chamada continua', async () => {
+  const sala = ws();
+  $('botao-membros').click();
+  document.querySelector('#painel-membros .eu-membro').click();
+  assert.deepEqual([$('tela-perfil').hidden, $('tela-sala').hidden, $('painel-membros').hidden], [false, false, true]);
+  $('campo-apelido').value = 'Zeca';
+  $('cores-perfil').children[2].click();
+  $('form-perfil').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+  assert.equal(nome('a'), 'Zeca (você)');
+  assert.ok(cor('a'));
+  assert.deepEqual([$('tela-perfil').hidden, $('tela-sala').hidden, sala.fechado], [true, false, false]);
+  await passar();
+  ws().abrir(); // a conversa a parte que grava
+  await passar();
+  assert.equal(mandou()[0].tipo, 'salvar-perfil');
+  assert.equal(mandou()[0].nome, 'Zeca');
+});
+
+test('Esc e o botao Membros fecham o perfil sem salvar', () => {
+  const abrir = () => {
+    if ($('painel-membros').hidden) $('botao-membros').click();
+    document.querySelector('#painel-membros .eu-membro').click();
+    $('campo-apelido').value = 'Outro';
+  };
+  abrir();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal($('tela-perfil').hidden, true);
+  abrir();
+  $('botao-membros').click();
+  assert.deepEqual([$('tela-perfil').hidden, $('painel-membros').hidden], [true, false]);
+  abrir();
+  $('botao-volume').click();
+  assert.equal($('tela-perfil').hidden, true);
+  assert.equal(nome('a'), 'Zeca (você)');
+});

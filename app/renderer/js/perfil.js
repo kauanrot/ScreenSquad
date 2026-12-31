@@ -59,6 +59,8 @@ export function criarPerfil({ armazenamento, ponte, pedir }) {
     confirmado,
     sincronizar,
     chave: () => chave,
+    // mudou neste PC e o servidor ainda nao confirmou
+    pendente: () => armazenamento.getItem('perfilPendente') !== null,
 
     async carregar() {
       chave = await ponte.chavePerfil().catch(() => null);
@@ -109,6 +111,16 @@ export function criarConversa({ criar, esperaMs = 8000 }) {
       sinalizacao.fechar();
     });
   };
+}
+
+// Alguem na sala mudou o perfil: { nome, cor, foto } como estao agora. O meu vale
+// o deste PC; o do amigo, o que o servidor mandou. undefined: continua como esta
+// (servidor antigo nao manda a cor; a foto nova ainda esta vindo). null: nao e membro.
+export function perfilDeAgora(pessoa, membros, eu, fotoDe) {
+  if (pessoa.local) return eu;
+  const m = pessoa.perfil && membros.find((x) => x.perfil === pessoa.perfil);
+  if (!m) return null;
+  return { nome: m.nome, cor: m.cor, foto: m.foto ? fotoDe(m) ?? undefined : null };
 }
 
 // Nome de cada um na sala. So quando dois tem o mesmo nome aparece um final

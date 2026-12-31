@@ -1,7 +1,7 @@
 // Tela inicial (com ou sem servidor) e a tela de criar o servidor.
 
 import { COR_PADRAO, criarCores, mostrarEmblema } from './emblema.js';
-import { mostrarAvatar } from './avatar.js';
+import { criarLinhaMembro, nomesDosMembros } from './painel-membros.js';
 import { copiarNoBotao } from './botao-copiar.js';
 import { textoQuemEsta } from './avisos.js';
 
@@ -76,15 +76,18 @@ export class TelaInicio {
     mostrarEmblema($('emblema-inicio'), servidor);
     $('nome-servidor').textContent = servidor.nome;
     $('codigo-inicio').textContent = servidor.codigo;
-    const dentro = servidor.membros.filter((m) => m.dentro && m.perfil !== eu);
-    $('linha-quem-esta').hidden = ligada !== true; // sem conexao nao da para saber
+    const outros = servidor.membros.filter((m) => m.perfil !== eu);
+    const dentro = outros.filter((m) => m.dentro);
+    const sabe = ligada === true; // sem conexao nao da para saber quem esta la
+    $('linha-quem-esta').hidden = !sabe;
     $('quem-esta').textContent = textoQuemEsta(dentro.map((m) => m.nome));
-    $('avatares-dentro').replaceChildren(
-      ...dentro.slice(0, 4).map((m) => {
-        const avatar = document.createElement('span');
-        avatar.className = 'avatar mini';
-        mostrarAvatar(avatar, m.nome, this.fotoDe(m));
-        return avatar;
+    const nomes = nomesDosMembros(servidor.membros);
+    $('gente-inicio').hidden = !sabe || outros.length === 0;
+    $('gente-inicio').replaceChildren(
+      ...[...dentro, ...outros.filter((m) => !m.dentro)].map((m) => {
+        const linha = criarLinhaMembro({ nome: nomes.get(m.perfil), foto: this.fotoDe(m), cor: m.cor, estado: m.dentro ? 'No servidor' : 'Fora' });
+        linha.classList.toggle('fora', !m.dentro);
+        return linha;
       }),
     );
   }

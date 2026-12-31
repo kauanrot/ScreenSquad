@@ -217,7 +217,7 @@ classDiagram
   }
   class textoSelo {
     <<funcao em grade.js>>
-    apelido e qualidade de quem compartilha
+    Ao vivo e qualidade de quem compartilha
   }
   class qualidade {
     <<qualidade.js>>
@@ -246,7 +246,18 @@ classDiagram
   }
   class seletor {
     <<seletor.js>>
-    +abrirSeletor(fontesOuPromessa, somMarcado, qualidade) Promise
+    +abrirSeletor(fontesOuPromessa, somMarcado, qualidade, titulo) Promise
+  }
+  class novidades {
+    <<novidades.js>>
+    +NOVIDADES versao, itens, nota
+    +temNovidade(armazenamento, versao)
+    +mostrarNovidades() funcao que fecha
+  }
+  class menu {
+    <<menu.js>>
+    +abrirMenu(ponto, itens) funcao que fecha
+    +lugarDoMenu(ponto, menu, janela)
   }
   class atalhos {
     <<atalhos.js>>
@@ -259,28 +270,31 @@ classDiagram
   }
   class perfil {
     <<perfil.js>>
-    +criarPerfil(armazenamento, ponte, pedir) dados, salvar, sincronizar, usarChave
+    +criarPerfil(armazenamento, ponte, pedir) dados, salvar, sincronizar, usarChave, pendente
     +criarConversa(criar) conversa curta com o servidor
     +nomesNaSala(lista) nomes iguais ganham um final
+    +perfilDeAgora(pessoa, membros, eu, fotoDe) mudou no meio da chamada
     +criarFotosDosAmigos(pedir, aoChegar)
   }
   class PainelPerfil {
     <<painel-perfil.js>>
-    +abrir(modo) primeira / editar
+    +abrir(modo) primeira / editar / sala
+    +naSala / fecharNaSala()
   }
   class foto {
     <<foto.js>>
     +prepararFoto(arquivo) JPEG 128x128
     +prepararFundo(arquivo) JPEG ate 2560x1440
+    +desfocarFundo(arquivo) JPEG 160x90 para atras da sala
     +enderecoDaFoto(foto)
   }
   class fundo {
     <<fundo.js>>
-    +ligarFundo(pagina, opcoes) imagem da entrada, so neste PC
+    +ligarFundo(pagina, opcoes) imagem da entrada e da sala, so neste PC
   }
   class avatar {
     <<avatar.js>>
-    +mostrarAvatar(elemento, nome, foto)
+    +mostrarAvatar(elemento, nome, foto, cor)
   }
   class identidade {
     <<identidade.js, processo principal>>
@@ -330,7 +344,8 @@ classDiagram
     <<animacao.js>>
     +sumir(elemento) / sumirNoLugar(elemento)
     +ajeitar(elementos, mudar) vao do lugar e tamanho antigos para os novos
-    +crescerDe(elemento, caixa)
+    +crescerDe(elemento, caixa) / renovar(elemento)
+    +trocarTela(de, para, opcoes) / vaiParaFrente(de, para, primeira)
     +ligarAnimacoes(caixinha) / semMovimento()
   }
   class PainelVolume {
@@ -453,6 +468,8 @@ classDiagram
   principal --> midia
   principal --> aparelhos
   principal --> seletor
+  principal --> menu
+  principal --> novidades
   principal --> avisos
   principal --> escolherVisual
   principal --> inatividade
@@ -490,6 +507,7 @@ classDiagram
   Grade ..> animacao
   painelAtalhos ..> animacao
   PainelServidor ..> PainelMembros
+  TelaInicio ..> PainelMembros : linha de cada amigo
   principal --> PainelVolume
   PainelVolume ..> volume
   Grade ..> icones
@@ -670,7 +688,7 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 | `RTCRtpReceiver.getSynchronizationSources()` | Nivel da voz de cada amigo, para o destaque de quem fala | `mesh.js` |
 | `@starting-style` + `transition-behavior: allow-discrete` (CSS) | Telas, avisos e paineis esmaecem ao entrar e sair, so com `opacity`, `translate` e `scale`, ate 280 ms; o que usa `hidden` continua usando | `estilo.css` |
 | `Element.animate` | Janela e quadro que saem esmaecem, e os outros quadros deslizam; ao compartilhar, encolhem e a imagem cresce; uma vez por acao, nada fica rodando | `animacao.js` |
-| `prefers-reduced-motion` | "Efeitos de animacao" desligado no Windows: so esmaece, sem movimento; a escolha em Editar perfil vale mais | `estilo.css`, `animacao.js` |
+| `prefers-reduced-motion` | Nao e usado: as animacoes vem ligadas para todos, e a caixinha em Editar perfil desliga (so esmaece) | `animacao.js` |
 | `AnalyserNode` | Nivel do proprio microfone, para o proprio destaque | `fala.js` |
 | `MediaStreamTrack.enabled` | "Apertar para falar" abre e fecha o microfone sem pegar a trilha de novo (nao corta o comeco da fala) | `principal.js` |
 | `AudioContext` (oscilador) | "Toc" de aviso ao mutar ou ligar a tela pelo atalho; so quem apertou ouve | `atalhos.js` |
@@ -692,7 +710,7 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 | De | Mensagem | Quando |
 |---|---|---|
 | app | `inicio{identidade}` | Tela inicial: pede o proprio perfil (null se nao existe) |
-| app | `salvar-perfil{identidade, nome, foto, cor}` | Gravar nome, foto e cor (`#rrggbb` ou null); responde `perfil-salvo{perfil}` |
+| app | `salvar-perfil{identidade, nome, foto, cor}` | Gravar nome, foto e cor (`#rrggbb` ou null); responde `perfil-salvo{perfil}`. Vale tambem com a pessoa na sala: os amigos recebem `servidor` com o perfil novo |
 | app | `criar-servidor{nome, cor}` / `usar-codigo{codigo}` / `sair-do-servidor` | Na tela inicial (com `identidade`) ou na sala; responde `servidor` ou `recusado` |
 | app | `mudar-servidor{nome, cor}` / `trocar-codigo` / `remover-membro{perfil}` / `passar-dono{perfil}` / `excluir-servidor` | So o dono; mesma resposta |
 | app | `entrar{servidor, apelido, identidade, voltando?}` | Entrar no servidor fixo (so membro); o nome vem do perfil salvo |
@@ -702,7 +720,7 @@ O servidor continua no ar, mas a conexao direta entre duas pessoas nao fechou ou
 | app | `sinal{para, dados}` | Oferta, resposta, candidatos ICE e estado (`microfone`, `camera`, `tela`, `qualidade`) |
 | app | `ping` | A cada 10 s; tambem impede que uma conexao ociosa seja derrubada no caminho |
 | servidor | `pong` | Resposta automatica ao `ping`; sem nada do servidor ate o proximo ping, o app conta a conexao como caida |
-| servidor | `servidor{servidor, pedido?}` | Como o servidor ficou: `id`, `nome`, `cor`, `dono`, `codigo`, `membros[{perfil, nome, foto, dentro}]`, ou null; com `pedido` e resposta, sem ele e novidade |
+| servidor | `servidor{servidor, pedido?}` | Como o servidor ficou: `id`, `nome`, `cor`, `dono`, `codigo`, `membros[{perfil, nome, foto, cor, dentro}]`, ou null; com `pedido` e resposta, sem ele e novidade |
 | servidor | `recusado{pedido, motivo}` | Sem fechar: `so_o_dono`, `dono_nao_sai`, `ja_tem_servidor`, `sem_servidor`, `sem_perfil`, `nao_e_membro`, `servidor_cheio`, `codigo_invalido`, `nome_invalido`, `cor_invalida`, `chave_invalida`, `muitas_tentativas` |
 | servidor | `fora{motivo}` | A pessoa saiu do servidor ou da sala dele: `removido`, `excluido`, `saiu`, `outro_pc`; o app nao deve voltar sozinho |
 | servidor | `inicio{perfil, servidor}` / `perfil-salvo{perfil}` | Resposta da conversa do perfil; `perfil` leva `id`, `nome` e `foto` (versao), e no `inicio` tambem `dadosFoto` |

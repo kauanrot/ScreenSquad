@@ -64,7 +64,7 @@ export class PainelServidor {
   fechar() {
     if (!this.fundo) return;
     document.removeEventListener('keydown', this.aoTeclar);
-    sumir(this.fundo);
+    sumir(this.fundo, undefined, { encolher: this.fundo.firstElementChild });
     this.fundo = null;
     this.aoAlternar(false);
   }
@@ -84,7 +84,7 @@ export class PainelServidor {
     this.$('ul').replaceChildren(
       ...servidor.membros.map((m) => {
         const nome = nomes.get(m.perfil);
-        const linha = criarLinhaMembro({ nome, foto: this.fotoDe(m), souEu: m.perfil === eu });
+        const linha = criarLinhaMembro({ nome, foto: this.fotoDe(m), cor: m.cor, souEu: m.perfil === eu });
         if (m.perfil === servidor.dono) {
           const dono = document.createElement('span');
           dono.className = 'marca-dono';

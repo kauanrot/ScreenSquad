@@ -123,11 +123,11 @@ export class Cadastro {
     return this._servidor('codigo = ?', codigo);
   }
 
-  // na ordem em que entraram: [{ perfil, nome, foto }], foto e a versao
+  // na ordem em que entraram: [{ perfil, nome, foto, cor }], foto e a versao
   membros(servidor) {
     return this.sql
       .exec(
-        `SELECT p.id AS perfil, p.nome, CASE WHEN p.foto IS NULL THEN 0 ELSE p.foto_versao END AS foto
+        `SELECT p.id AS perfil, p.nome, CASE WHEN p.foto IS NULL THEN 0 ELSE p.foto_versao END AS foto, p.cor
          FROM membros m JOIN perfis p ON p.id = m.perfil WHERE m.servidor = ? ORDER BY m.entrou_em, m.rowid`,
         servidor,
       )

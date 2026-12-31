@@ -3,7 +3,7 @@
 // quadros viram miniaturas embaixo. A miniatura de quem esta grande mostra a
 // foto e a cor da pessoa, para nao repetir a imagem (ver .ampliado no estilo.css).
 
-import { ajeitar, crescerDe, sumirNoLugar } from './animacao.js';
+import { ajeitar, crescerDe, renovar, sumirNoLugar } from './animacao.js';
 import { QUALIDADES } from './qualidade.js';
 import { criarIcone } from './icones.js';
 import { mostrarAvatar } from './avatar.js';
@@ -16,12 +16,12 @@ export function escolherVisual(estado = {}, trilhas = {}) {
   return null;
 }
 
-// Selo do quadro de quem compartilha a tela: "Caio · 1080p 60". Sem tela, null.
-// Quem esta numa versao antiga nao manda a qualidade: fica so o apelido.
-export function textoSelo(apelido, estado = {}) {
+// Selo do quadro de quem compartilha a tela: "Ao vivo, 1080p 60". Sem tela, null.
+// Quem esta numa versao antiga nao manda a qualidade: fica so "Ao vivo".
+export function textoSelo(estado = {}) {
   if (!estado?.tela) return null;
   const q = Object.hasOwn(QUALIDADES, estado.qualidade) ? QUALIDADES[estado.qualidade] : null;
-  return q ? `${apelido} \u00B7 ${q.rotulo}` : apelido;
+  return q ? `Ao vivo, ${q.rotulo}` : 'Ao vivo';
 }
 
 export function mostrandoTela(estado = {}, trilhas = {}) {
@@ -159,7 +159,7 @@ export class Grade {
   }
 
   // Abrir e fechar a imagem grande anima: os quadros encolhem e descem, e ela
-  // cresce do quadro de quem compartilhou. Trocar uma pela outra e na hora.
+  // cresce do quadro de quem compartilhou. Trocar uma pela outra e so um toque leve.
   ampliar(id, { animar = true } = {}) {
     const alvo = this.quadros.has(id) ? id : null;
     const mudou = alvo !== this.ampliadoId;
@@ -169,6 +169,7 @@ export class Grade {
     if (anima) ajeitar(this._quadrosNaTela(), () => this._mostrarGrande(alvo));
     else this._mostrarGrande(alvo);
     if (anima && origem) crescerDe(this.palco, origem);
+    else if (animar && mudou && alvo !== null) renovar(this.palco);
     if (mudou) this.aoMudarGrande(alvo);
   }
 
@@ -269,6 +270,12 @@ export class Grade {
     q.quadro.querySelector('.botao-tela-cheia').setAttribute('aria-label', `Tela cheia: ${nome}`);
   }
 
+  // nome do perfil, de onde sai a inicial (mostrarFoto redesenha)
+  mudarApelido(id, apelido) {
+    const q = this.quadros.get(id);
+    if (q) q.apelido = apelido;
+  }
+
   // foto do perfil no lugar da inicial; null volta para a inicial
   mostrarFoto(id, foto) {
     const q = this.quadros.get(id);
@@ -295,7 +302,7 @@ export class Grade {
     this._atualizarPalco();
   }
 
-  // texto no canto do quadro, ex.: "Caio · 1080p 60"; null esconde
+  // texto no canto do quadro, ex.: "Ao vivo, 1080p 60"; null esconde
   mostrarSelo(id, texto) {
     const q = this.quadros.get(id);
     if (!q) return;

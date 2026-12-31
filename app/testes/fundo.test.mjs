@@ -10,7 +10,7 @@ const html = readFileSync(new URL('../renderer/index.html', import.meta.url), 'u
 const $ = (id) => document.getElementById(id);
 let salvo, avisos, raiz, cheio;
 
-function ligar(preparar = async (a) => a.vira) {
+function ligar(preparar = async (a) => a.vira, desfocar = async () => '/9j/SALA') {
   raiz = document.createElement('div');
   const armazenamento = {
     getItem: (c) => salvo[c] ?? null,
@@ -20,8 +20,9 @@ function ligar(preparar = async (a) => a.vira) {
     },
     removeItem: (c) => delete salvo[c],
   };
-  ligarFundo(document.body, { armazenamento, raiz, preparar, avisar: (m) => avisos.push(m) });
+  ligarFundo(document.body, { armazenamento, raiz, preparar, desfocar, avisar: (m) => avisos.push(m) });
 }
+const naSala = () => raiz.style.getPropertyValue('--imagem-sala');
 const naTela = () => raiz.style.getPropertyValue('--imagem-entrada');
 async function escolher(arquivo) {
   Object.defineProperty($('arquivo-fundo'), 'files', { value: arquivo ? [arquivo] : [], configurable: true });
@@ -87,4 +88,29 @@ test('imagem lenta nao desfaz o que veio depois', async () => {
   soltar('/9j/AAAA');
   await esperar();
   assert.equal(salvo.fundo, '/9j/BBBB');
+});
+
+test('a sala usa a imagem escolhida, desfocada; voltar para a original desfaz', async () => {
+  salvo.fundo = '/9j/AAAA';
+  ligar();
+  await esperar();
+  assert.match(naSala(), /SALA/);
+  $('botao-fundo-original').click();
+  await esperar();
+  assert.equal(naSala(), '');
+});
+
+test('sem conseguir desfocar fica a do app; desfoque atrasado nao entra', async () => {
+  salvo.fundo = '/9j/AAAA';
+  ligar(undefined, async () => {
+    throw new Error('x');
+  });
+  await esperar();
+  assert.equal(naSala(), '');
+  let soltar;
+  ligar(undefined, () => new Promise((r) => (soltar = r)));
+  $('botao-fundo-original').click();
+  soltar('/9j/SALA');
+  await esperar();
+  assert.equal(naSala(), '');
 });

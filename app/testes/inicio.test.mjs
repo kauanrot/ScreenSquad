@@ -48,12 +48,30 @@ test('com servidor: nome, quem esta la e o codigo', () => {
   tela.mostrar({ servidor: S, eu: 'ana', ligada: true });
   assert.equal($('nome-servidor').textContent, 'Bairro');
   assert.equal($('quem-esta').textContent, 'Bia e Caio estão aqui');
-  assert.equal($('avatares-dentro').children.length, 2);
   assert.equal($('codigo-inicio').textContent, 'AAAAA-BBBBB');
   $('botao-entrar-servidor').click();
   $('botao-gerir').click();
   assert.deepEqual(chamadas, [['entrar'], ['editar']]);
   assert.equal($('botao-gerir').textContent, 'Editar servidor');
+});
+
+const gente = () => [...$('gente-inicio').children].map((l) => [l.querySelector('.nome-membro').textContent, l.querySelector('.estado-membro').textContent, l.classList.contains('fora')]);
+
+test('amigos do servidor: quem esta la primeiro, sem mim; nomes iguais aparecem diferentes', () => {
+  const membros = [membro('ana', 'Ana'), membro('AAAAduda', 'Duda'), membro('bia', 'Bia', true), membro('BBBBduda', 'Duda')];
+  tela.mostrar({ servidor: { ...S, membros }, eu: 'ana', ligada: true });
+  assert.equal(visivel('gente-inicio'), true);
+  assert.deepEqual(gente()[0], ['Bia', 'No servidor', false]);
+  assert.deepEqual(gente().slice(1).map((l) => l.slice(1)), [['Fora', true], ['Fora', true]]);
+  assert.notEqual(gente()[1][0], gente()[2][0]);
+});
+
+test('sozinho no servidor, ou sem conexao: a lista some', () => {
+  tela.mostrar({ servidor: { ...S, membros: [membro('ana', 'Ana', true)] }, eu: 'ana', ligada: true });
+  assert.equal(visivel('gente-inicio'), false);
+  assert.equal($('quem-esta').textContent, 'Ninguém aqui agora');
+  tela.mostrar({ servidor: S, eu: 'ana', ligada: false });
+  assert.equal(visivel('gente-inicio'), false);
 });
 
 test('sem internet: o servidor salvo continua na tela com aviso, sem dizer quem esta la', () => {

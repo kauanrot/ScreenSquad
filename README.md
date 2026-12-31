@@ -2,7 +2,7 @@
 
 Programa para Windows para 2 a 5 amigos se verem e se ouvirem enquanto jogam, cada um na sua casa: tela (com som do PC), camera e microfone. Sem contas, sem chat, sem historico.
 
-Versao atual: **v0.5** — visual novo, perfil com nome, foto e cor, servidor fixo com codigo que nao muda, animacoes e imagem de fundo a escolha. Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
+Versao atual: **v0.5.1** — paineis flutuantes, mais animacoes (ja ligadas), amigos na tela inicial, trocar a tela sem parar e editar o perfil dentro da chamada. Como o projeto esta montado: [`docs/arquitetura.md`](docs/arquitetura.md).
 
 ## Instalar (para quem so vai usar)
 
@@ -16,11 +16,13 @@ Ninguem precisa rodar servidor: o app ja conecta no servidor da nuvem, que fica 
 
 - **Microfone** e **Camera** comecam desligados.
 - **Tela** abre o seletor de telas e janelas. Em **Qualidade**, escolha 720p ou 1080p, 30 ou 60 fps, antes de clicar na tela ou janela; embaixo aparece quanto de upload ela gasta por amigo assistindo. O app lembra a ultima escolha. A caixa **Incluir som** manda o som junto. Ao escolher uma **janela** (um jogo, o navegador), vai so o som daquele programa: sem a voz do Discord, sem notificacoes (no navegador vao todas as abas dele, porque para o Windows ele e um programa so). Na **tela inteira** vai o som do PC; no Windows 11 o som do proprio ScreenSquad (a voz dos amigos) fica de fora, entao ninguem ouve eco da propria voz.
-- **Perfil:** nome, foto e cor, sem e-mail e sem senha (**Editar perfil**, na tela inicial). Para usar o mesmo perfil em outro PC, clique em **Copiar chave** e cole la em **Ja uso em outro PC**. Quem tiver a chave entra como voce: nao mostre a ninguem.
-- **Animacoes e imagem de fundo:** tambem em **Editar perfil**. A imagem aparece so para voce e fica no seu PC.
+- **Perfil:** nome, foto e cor, sem e-mail e sem senha (**Editar perfil**, na tela inicial, ou em **Membros** sem sair da chamada). Para usar o mesmo perfil em outro PC, clique em **Copiar chave** e cole la em **Ja uso em outro PC**. Quem tiver a chave entra como voce: nao mostre a ninguem.
+- **Animacoes e imagem de fundo:** as animacoes ja vem ligadas; para desligar ou trocar a imagem, va em **Editar perfil**. A imagem aparece so para voce e fica no seu PC.
 - **Servidor:** um lugar fixo para voce e seus amigos, com um codigo que nao muda. Quem cria escolhe o nome e a cor; cada amigo cola o codigo uma vez e depois so clica em **Entrar no servidor**. Cada pessoa tem um servidor. O botao **Membros** mostra quem esta la e o codigo.
 - **Dono do servidor:** em **Editar servidor**, muda nome e cor, troca o codigo, remove membro, passa para outro dono ou exclui.
+- **Trocar de tela sem parar:** compartilhando, clique com o botao direito no botao **Tela** (ou no seu quadro) e escolha **Trocar de tela**. A tela de antes continua ate a nova abrir; se cancelar, nada muda.
 - **Volume de cada amigo:** clique no botao de volume, na barra de baixo: todos os amigos aparecem no mesmo painel. **Voz** e **Som da tela** (este so enquanto a pessoa compartilha) vao de 0 a 100% e mudam so para voce. O volume fica salvo por pessoa, mesmo que ela mude de nome, e vale de novo na proxima sala.
+- **Novidades:** na primeira abertura depois de atualizar, um quadro pequeno no canto conta o que mudou e some em 15 segundos.
 - **Versao nova** baixa sozinha; ela entra quando voce fecha o app, ou na hora pelo botao **Reiniciar e atualizar** na tela inicial.
 - **Quem esta falando** fica com a borda do quadro acesa, inclusive voce.
 - **Se a internet piscar**, o app avisa "Voltando para a sala..." e entra de novo sozinho na mesma sala, com microfone, camera e tela como estavam. Os amigos veem voce sair e voltar em segundos. Se nao der para voltar em 2 minutos, ele volta para o inicio.
@@ -98,6 +100,8 @@ npm run dist
 Sai em `app/dist/ScreenSquad-Setup-<versao>.exe`. A versao vem do `package.json`.
 
 ### Lancar uma versao (com atualizacao automatica)
+
+Antes, troque os textos de `NOVIDADES` em `app/renderer/js/novidades.js` (se a versao tiver algo para contar).
 
 O app instalado procura versao nova no GitHub Releases ao abrir e a cada 5 minutos, baixa sozinho e instala quando fecha (ou na hora, pelo botao **Reiniciar e atualizar** da tela inicial). Para isso cada versao precisa subir com tres arquivos de `app/dist/`:
 

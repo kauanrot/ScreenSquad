@@ -1,4 +1,5 @@
-// Telas do perfil: "primeira" vez, "editar" e colar a chave de outro PC.
+// Telas do perfil: "primeira" vez, "editar", "sala" (o mesmo formulario num
+// painel por cima da chamada) e colar a chave de outro PC.
 // O HTML fica no index.html; nada muda no perfil ate a pessoa confirmar.
 
 import { mostrarAvatar } from './avatar.js';
@@ -7,11 +8,13 @@ import { criarCores, pintar } from './emblema.js';
 const TEXTOS = {
   primeira: { titulo: 'Quem é você?', salvar: 'Entrar' },
   editar: { titulo: 'Editar perfil', salvar: 'Salvar' },
+  sala: { titulo: 'Editar perfil', salvar: 'Salvar' },
 };
 
 export class PainelPerfil {
   // perfil: criarPerfil; preparar(arquivo): foto pronta; copiar(texto)
-  // mostrar('perfil' | 'chave'): troca de tela; avisar(motivo); aoFechar(): volta ao inicio
+  // mostrar('perfil' | 'chave'): troca de tela; avisar(motivo)
+  // aoFechar(modo): salvou ou desistiu; fora da sala, volta ao inicio
   constructor(raiz, { perfil, preparar, copiar, mostrar, avisar, aoFechar }) {
     this.$ = (id) => raiz.querySelector(`#${id}`);
     Object.assign(this, { perfil, preparar, copiar, mostrar, avisar, aoFechar });
@@ -20,6 +23,23 @@ export class PainelPerfil {
     this.vez = 0; // muda a cada abertura e escolha: resposta atrasada nao vale
     this.cores = criarCores(this.$('cores-perfil'), (cor) => this._pintar(cor));
     this._ligar();
+  }
+
+  // aberto por cima da sala
+  get naSala() {
+    return this.modo === 'sala' && !this.$('tela-perfil').hidden;
+  }
+
+  // sem salvar; nao faz nada fora da sala
+  fecharNaSala() {
+    if (!this.naSala) return;
+    this.vez++;
+    this.$('tela-perfil').hidden = true;
+  }
+
+  _fechar() {
+    this.fecharNaSala();
+    this.aoFechar(this.modo);
   }
 
   abrir(modo) {
@@ -34,7 +54,8 @@ export class PainelPerfil {
     this._mostrarFoto(foto);
     this.cores.marcar(cor);
     this._pintar(cor);
-    this.mostrar('perfil');
+    if (modo === 'sala') this.$('tela-perfil').hidden = false; // a sala continua atras
+    else this.mostrar('perfil');
     this.$('campo-apelido').focus();
   }
 
@@ -51,7 +72,10 @@ export class PainelPerfil {
   }
 
   _atualizarAvatar() {
-    mostrarAvatar(this.$('avatar-perfil'), this.$('campo-apelido').value.trim(), this.foto);
+    const nome = this.$('campo-apelido').value.trim();
+    mostrarAvatar(this.$('avatar-perfil'), nome, this.foto);
+    this.$('nome-previa').textContent = nome;
+    this.$('nome-previa').hidden = !nome;
   }
 
   async _escolherFoto(arquivo) {
@@ -70,7 +94,7 @@ export class PainelPerfil {
     if (!nome) return this.avisar('apelido_invalido');
     this.vez++;
     this.perfil.salvar({ nome, foto: this.foto, cor: this.cores.atual() }); // o envio segue sozinho
-    this.aoFechar();
+    this._fechar();
   }
 
   async _copiarChave() {
@@ -105,7 +129,7 @@ export class PainelPerfil {
     });
     aoClicar('botao-voltar-perfil', () => {
       this.vez++;
-      this.aoFechar();
+      this._fechar();
     });
     aoClicar('botao-copiar-chave', () => this._copiarChave());
     aoClicar('botao-ja-uso', () => {

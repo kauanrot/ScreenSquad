@@ -45,7 +45,7 @@ test('20 cores diferentes, com nome, e a letra (clara ou escura) legivel em toda
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     const luz = 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
     pintar(el, cor);
-    const contraste = el.classList.contains('letra-escura') ? luz / 0.0608 : 1.05 / luz; // 0.0608: #1a1b1d
+    const contraste = el.classList.contains('letra-escura') ? luz / 0.0533 : 1.05 / luz; // 0.0533: #0b0b0c
     assert.ok(contraste >= 4.5, `${cor} ${contraste}`);
   }
 });

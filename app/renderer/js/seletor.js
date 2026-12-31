@@ -6,7 +6,7 @@
 import { sumir } from './animacao.js';
 import { QUALIDADES, obterQualidade, textoUpload } from './qualidade.js';
 
-export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
+export function abrirSeletor(fontes, somMarcado, qualidadeInicial, tituloTexto = 'O que você quer compartilhar?') {
   return new Promise((resolver, rejeitar) => {
     const fundo = document.createElement('div');
     fundo.className = 'seletor';
@@ -15,7 +15,7 @@ export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
     caixa.className = 'seletor-caixa';
 
     const titulo = document.createElement('h2');
-    titulo.textContent = 'O que você quer compartilhar?';
+    titulo.textContent = tituloTexto;
 
     const lista = document.createElement('div');
     lista.className = 'fontes';
@@ -60,7 +60,7 @@ export function abrirSeletor(fontes, somMarcado, qualidadeInicial) {
       if (!aberto) return;
       aberto = false;
       document.removeEventListener('keydown', aoTeclar);
-      sumir(fundo);
+      sumir(fundo, undefined, { encolher: fundo.firstElementChild });
       if (erro) rejeitar(erro);
       else resolver(resultado);
     };

@@ -154,3 +154,11 @@ test('grupo sem nenhuma fonte nao aparece', () => {
   abrirSeletor([FONTES[0]], false);
   assert.deepEqual([...document.querySelectorAll('.seletor .grupo-fontes h3')].map((t) => t.textContent), ['Telas']);
 });
+
+test('titulo: o de sempre ou o da troca', () => {
+  abrirSeletor(FONTES, false);
+  assert.equal(document.querySelector('.seletor h2').textContent, 'O que você quer compartilhar?');
+  document.body.innerHTML = '';
+  abrirSeletor(FONTES, false, '1080p30', 'Trocar para qual tela?');
+  assert.equal(document.querySelector('.seletor h2').textContent, 'Trocar para qual tela?');
+});

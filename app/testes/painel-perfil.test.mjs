@@ -10,12 +10,12 @@ import { esperar } from './falsos.mjs';
 const html = readFileSync(new URL('../renderer/index.html', import.meta.url), 'utf8').match(/<body>([\s\S]*)<\/body>/)[1].replace(/<script[\s\S]*?<\/script>/, '');
 const $ = (id) => document.getElementById(id);
 const FOTO = '/9j/AAAA';
-let dados, salvos, telas, avisos, copiados, fechou, preparar, usarChave, painel;
+let dados, salvos, telas, avisos, copiados, fechou, preparar, usarChave, painel, modos;
 
 beforeEach(() => {
   document.body.innerHTML = html;
   dados = { nome: 'Ana', foto: null };
-  [salvos, telas, avisos, copiados, fechou] = [[], [], [], [], 0];
+  [salvos, telas, avisos, copiados, fechou, modos] = [[], [], [], [], 0, []];
   preparar = async () => FOTO;
   usarChave = async () => {};
   painel = new PainelPerfil(document.body, {
@@ -24,7 +24,10 @@ beforeEach(() => {
     copiar: async (t) => copiados.push(t),
     mostrar: (t) => telas.push(t),
     avisar: (m) => avisos.push(m),
-    aoFechar: () => fechou++,
+    aoFechar: (modo) => {
+      fechou++;
+      modos.push(modo);
+    },
   });
 });
 
@@ -44,6 +47,7 @@ test('a inicial acompanha o que a pessoa digita', () => {
   $('campo-apelido').value = ' bia';
   $('campo-apelido').dispatchEvent(new Event('input'));
   assert.equal($('avatar-perfil').textContent, 'B');
+  assert.equal($('nome-previa').textContent, 'bia');
 });
 
 test('escolher foto mostra, muda o botao e so grava ao salvar', async () => {
@@ -171,4 +175,26 @@ test('cor: mostra a atual, pinta a previa e so grava ao salvar', () => {
   painel.abrir('editar');
   assert.equal($('cores-perfil').querySelector('[aria-pressed="true"]'), null);
   assert.equal($('previa-perfil').style.backgroundColor, '');
+});
+
+test('na sala abre por cima, sem trocar de tela; salvar e voltar fecham', () => {
+  $('tela-perfil').hidden = true;
+  painel.abrir('sala');
+  assert.deepEqual([telas, painel.naSala, $('tela-perfil').dataset.modo], [[], true, 'sala']);
+  $('campo-apelido').value = 'Bia';
+  enviar('form-perfil');
+  assert.deepEqual([painel.naSala, $('tela-perfil').hidden, salvos[0].nome, modos], [false, true, 'Bia', ['sala']]);
+  painel.abrir('sala');
+  $('botao-voltar-perfil').click();
+  assert.deepEqual([painel.naSala, salvos.length], [false, 1]);
+});
+
+test('fechar na sala nao salva, e fora da sala nao faz nada', () => {
+  painel.abrir('sala');
+  painel.fecharNaSala();
+  assert.deepEqual([painel.naSala, salvos, fechou], [false, [], 0]);
+  painel.abrir('editar');
+  $('tela-perfil').hidden = false;
+  painel.fecharNaSala();
+  assert.equal($('tela-perfil').hidden, false);
 });

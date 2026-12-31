@@ -47,7 +47,7 @@ export function confirmar({ titulo, texto, acao, perigo = false, opcao = null })
 
     function fechar(resposta) {
       window.removeEventListener('keydown', aoTeclar, true);
-      sumir(fundo);
+      sumir(fundo, undefined, { encolher: fundo.firstElementChild });
       resolver(resposta);
     }
     // na janela e antes de todos: o Esc fecha so a pergunta, nao o que esta atras

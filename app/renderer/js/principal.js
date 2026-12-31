@@ -6,13 +6,15 @@ import { Mesh, SLOTS } from './mesh.js';
 import { criarAparelhos } from './aparelhos.js';
 import { ligarMicrofone, ligarCamera, capturarTela, somProprioExcluido, desligar } from './midia.js';
 import { abrirSeletor } from './seletor.js';
+import { abrirMenu } from './menu.js';
 import { Grade, escolherVisual, textoSelo, mostrandoTela, textoLegenda, textoFalando } from './grade.js';
 import { PainelVolume } from './painel-volume.js';
-import { criarPerfil, criarConversa, criarFotosDosAmigos, nomesNaSala } from './perfil.js';
+import { criarPerfil, criarConversa, criarFotosDosAmigos, nomesNaSala, perfilDeAgora } from './perfil.js';
 import { PainelPerfil } from './painel-perfil.js';
 import { prepararFoto } from './foto.js';
 import { mostrarAvatar } from './avatar.js';
-import { ligarAnimacoes } from './animacao.js';
+import { ligarAnimacoes, trocarTela, vaiParaFrente } from './animacao.js';
+import { mostrarNovidades } from './novidades.js';
 import { ligarFundo } from './fundo.js';
 import { criarCasa, fazerPedido, lerServidor, guardarServidor } from './casa.js';
 import { TelaInicio, TelaCriar } from './inicio.js';
@@ -57,7 +59,8 @@ const painelPerfil = new PainelPerfil(document.body, {
   copiar,
   mostrar,
   avisar,
-  aoFechar: () => {
+  aoFechar: (modo) => {
+    if (modo === 'sala') return atualizarPerfis();
     esconderAviso(); // ex.: a chave errada de antes
     irParaInicio();
   },
@@ -86,7 +89,7 @@ const painelVolume = new PainelVolume($('painel-volume'), {
 });
 // com alguem grande, os controles somem depois de 3 s sem mexer
 const controles = ocultarAposInatividade(telas.sala, {
-  segurar: () => painelVolume.aberto || painelMembros.aberto || !!document.querySelector('.seletor:not([inert])'),
+  segurar: () => painelVolume.aberto || painelMembros.aberto || painelPerfil.naSala || !!document.querySelector('.seletor:not([inert])'),
 });
 // ---------- servidor fixo ----------
 let { servidor: meuServidor, eu: meuPerfil } = lerServidor(localStorage); // undefined: ainda nao se sabe
@@ -143,6 +146,10 @@ const painelMembros = new PainelMembros($('painel-membros'), {
     if (meuServidor.dono === meuPerfil) painelServidor.abrir(meuServidor, meuPerfil);
     else sairDoServidor();
   },
+  aoEditarPerfil: () => {
+    painelMembros.fechar();
+    painelPerfil.abrir('sala');
+  },
   aoAlternar: (aberto) => {
     $('botao-membros').setAttribute('aria-expanded', String(aberto));
     mostrarMembros();
@@ -178,8 +185,17 @@ const toc = criarToc();
 
 // ---------- telas ----------
 
+let telaAtual = null; // nome da tela na frente
+let fecharNovidades = () => {};
+
 function mostrar(nome) {
-  for (const [chave, el] of Object.entries(telas)) el.hidden = chave !== nome;
+  // voltando de uma queda, o perfil aberto por cima da sala continua aberto
+  const ficaAberto = nome === 'sala' && painelPerfil.naSala;
+  for (const [chave, el] of Object.entries(telas)) el.hidden = chave !== nome && !(ficaAberto && chave === 'perfil');
+  const primeira = telaAtual === 'perfil' && painelPerfil.modo === 'primeira';
+  trocarTela(telas[telaAtual] ?? null, telas[nome], { frente: vaiParaFrente(telaAtual, nome, primeira) });
+  telaAtual = nome;
+  if (nome === 'sala') fecharNovidades(); // na chamada nada cobre os amigos
 }
 
 // fixo: fica na tela ate esconderAviso() (ex.: esperando o servidor responder)
@@ -212,9 +228,9 @@ function irParaInicio() {
 // ---------- perfil ----------
 
 function mostrarMeuPerfil() {
-  const { nome, foto } = perfil.dados();
+  const { nome, foto, cor } = perfil.dados();
   $('nome-apelido').textContent = nome;
-  mostrarAvatar($('meu-avatar'), nome, foto);
+  mostrarAvatar($('meu-avatar'), nome, foto, cor);
 }
 
 $('botao-editar-perfil').addEventListener('click', () => painelPerfil.abrir('editar'));
@@ -247,6 +263,7 @@ function recebeuServidor(novo, eu = meuPerfil) {
 function mostrarServidor() {
   telaInicio.mostrar({ servidor: meuServidor, eu: meuPerfil, ligada });
   if (!meuServidor || !servidorSala) return;
+  atualizarPerfis();
   mostrarEmblema($('emblema-sala'), meuServidor);
   $('nome-sala').textContent = meuServidor.nome;
   mostrarMembros();
@@ -267,7 +284,7 @@ function mostrarMembros() {
   const atividades = new Map();
   for (const [id, p] of pessoas) {
     const estado = p.local ? mesh?.estado ?? {} : p.estado;
-    atividades.set(p.perfil, { tela: !!estado.tela, camera: !!estado.camera, falando: falando.has(id) });
+    atividades.set(p.perfil, { tela: !!estado.tela, camera: !!estado.camera, microfone: !!estado.microfone, falando: falando.has(id) });
   }
   painelMembros.mostrar(meuServidor, meuPerfil, atividades);
 }
@@ -316,7 +333,10 @@ async function sairDoServidor() {
 
 const entrarNoServidor = () => iniciar({ tipo: 'entrar', servidor: meuServidor.id });
 
-$('botao-membros').addEventListener('click', () => painelMembros.alternar());
+$('botao-membros').addEventListener('click', () => {
+  painelPerfil.fecharNaSala();
+  painelMembros.alternar();
+});
 
 // ---------- entrar na sala ----------
 
@@ -380,6 +400,7 @@ async function iniciar(pedido, volta = false) {
     mostrar('sala');
     ativarAtalhos(true);
     ligarDestaqueFala(true);
+    if (perfil.pendente()) perfil.sincronizar(); // mudou o perfil bem na queda
   });
 
   sinalizacao.addEventListener('chegou', (e) => adicionarPessoa(e.detail, false));
@@ -455,6 +476,21 @@ function adicionarPessoa({ id, apelido, perfil: deQuem = null, foto = 0, cor = n
   atualizarNomes();
 }
 
+// alguem mudou nome, foto ou cor no meio da chamada
+function atualizarPerfis() {
+  if (!meuServidor) return;
+  for (const [id, pessoa] of pessoas) {
+    const novo = perfilDeAgora(pessoa, meuServidor.membros, perfil.dados(), fotoDoMembro);
+    if (!novo) continue;
+    pessoa.apelido = novo.nome;
+    grade.mudarApelido(id, novo.nome);
+    if (novo.cor !== undefined) grade.mostrarCor(id, novo.cor);
+    if (novo.foto !== undefined) grade.mostrarFoto(id, novo.foto);
+  }
+  atualizarNomes();
+  mostrarMembros();
+}
+
 // dois com o mesmo nome aparecem diferentes; quando um sai, o outro volta ao normal
 function atualizarNomes() {
   const lista = [...pessoas].map(([id, p]) => ({ id, apelido: p.apelido, perfil: p.perfil }));
@@ -477,7 +513,7 @@ function atualizarPessoa(id) {
   grade.mostrarTela(id, comTela);
   painelVolume.mostrarTela(id, comTela);
   grade.mostrarMicDesligado(id, !estado.microfone);
-  grade.mostrarSelo(id, textoSelo(pessoa.nome, estado));
+  grade.mostrarSelo(id, textoSelo(estado));
   atualizarTopo();
 }
 
@@ -546,7 +582,10 @@ for (const evento of ['mousemove', 'mousedown', 'keydown', 'focusin']) {
 
 // ---------- volume ----------
 
-$('botao-volume').addEventListener('click', () => painelVolume.alternar());
+$('botao-volume').addEventListener('click', () => {
+  painelPerfil.fecharNaSala();
+  painelVolume.alternar();
+});
 document.addEventListener('click', (e) => {
   if (!e.target.closest?.('#painel-volume, #botao-volume')) painelVolume.fechar();
   if (!e.target.closest?.('#painel-membros, #botao-membros')) painelMembros.fechar();
@@ -555,6 +594,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   painelVolume.fechar();
   painelMembros.fechar();
+  painelPerfil.fecharNaSala();
 });
 
 // ---------- controles ----------
@@ -577,6 +617,7 @@ $('botao-microfone').addEventListener('click', () => alternarMicrofone());
 $('botao-camera').addEventListener('click', () => alternar('camera', ligarCamera, 'sem_camera'));
 
 // Tela: escolhe no seletor proprio, captura e manda video + som do PC.
+// Ja compartilhando, troca: a tela de antes continua ate a nova abrir.
 async function ligarTela() {
   let escolha;
   try {
@@ -584,6 +625,7 @@ async function ligarTela() {
       window.screensquad.listarFontes(),
       somMarcado,
       localStorage.getItem('qualidade'),
+      locais.tela ? 'Trocar para qual tela?' : undefined,
     );
   } catch {
     return avisar('sem_tela');
@@ -593,25 +635,25 @@ async function ligarTela() {
 }
 
 // Captura a fonte escolhida (no seletor ou pelo atalho) e manda para todos.
+// Com outra ja no ar, a nova entra no mesmo canal: ninguem ve o
+// compartilhamento parar. Se a nova falhar, a de antes continua.
 async function compartilhar(escolha) {
   if (!servidorSala) return; // saiu da sala com o seletor aberto
   const minha = visita;
   somMarcado = escolha.comSom;
   const qualidade = obterQualidade(escolha.qualidade).id;
   localStorage.setItem('qualidade', qualidade);
+  const modo = modoDoSom(escolha);
   let captura;
   try {
-    const modo = modoDoSom(escolha);
     captura = await capturarTela(escolha.id, modo === 'pc', qualidade);
-    if (modo === 'programa') {
-      captura.audio = await somDoPrograma.ligar(escolha.id);
-      if (!captura.audio) avisar('sem_som_programa');
-    }
   } catch {
-    desligar(captura?.video);
-    somDoPrograma.desligar();
     return avisar('sem_tela');
   }
+  if (modo === 'programa') {
+    captura.audio = await somDoPrograma.ligar(escolha.id).catch(() => null);
+    if (!captura.audio) avisar('sem_som_programa');
+  } else somDoPrograma.desligar(); // o som do programa de antes
   if (visita !== minha) {
     // saiu da sala enquanto a captura abria
     desligar(captura.video);
@@ -620,6 +662,7 @@ async function compartilhar(escolha) {
     return;
   }
   if (captura.audio) console.info('som do proprio app excluido:', somProprioExcluido(captura.audio));
+  const antes = { ...locais };
   locais.tela = captura.video;
   locais.somTela = captura.audio;
   window.screensquad.compartilhandoTela(true);
@@ -631,6 +674,8 @@ async function compartilhar(escolha) {
   await mesh?.trocarTrilha('tela', locais.tela);
   await mesh?.trocarTrilha('somTela', locais.somTela);
   mesh?.definirEstado({ tela: !!locais.tela, qualidade });
+  desligar(antes.tela);
+  desligar(antes.somTela);
   atualizarPessoa(meuId);
   atualizarBotoes();
 }
@@ -640,28 +685,46 @@ async function desligarTela() {
   locais.tela = null;
   locais.somTela = null;
   window.screensquad.compartilhandoTela(false);
+  somDoPrograma.desligar();
   if (mesh) {
-    await mesh.trocarTrilha('tela', null);
-    await mesh.trocarTrilha('somTela', null);
-    mesh.definirEstado({ tela: false });
+    // a janela de antes pode fechar bem na hora da troca: vale o que estiver no ar
+    await mesh.trocarTrilha('tela', locais.tela);
+    await mesh?.trocarTrilha('somTela', locais.somTela);
+    mesh?.definirEstado({ tela: !!locais.tela });
     atualizarPessoa(meuId);
   }
   desligar(tela);
   desligar(somTela);
-  somDoPrograma.desligar();
   atualizarBotoes();
 }
 
 // enquanto o seletor/captura esta em andamento, ignora cliques repetidos
 let telaOcupada = false;
-$('botao-tela').addEventListener('click', async () => {
+async function mexerNaTela(acao) {
   if (telaOcupada) return;
   telaOcupada = true;
   try {
-    await (locais.tela ? desligarTela() : ligarTela());
+    await acao();
   } finally {
     telaOcupada = false;
   }
+}
+$('botao-tela').addEventListener('click', () => mexerNaTela(() => (locais.tela ? desligarTela() : ligarTela())));
+
+// Botao direito no botao da tela ou no meu quadro, enquanto compartilho
+let fecharMenuTela = () => {};
+function abrirMenuTela(e) {
+  if (!locais.tela) return;
+  e.preventDefault();
+  fecharMenuTela = abrirMenu({ x: e.clientX, y: e.clientY }, [
+    { texto: 'Trocar de tela', acao: () => mexerNaTela(ligarTela) },
+    { texto: 'Parar de compartilhar', acao: () => mexerNaTela(desligarTela) },
+  ]);
+}
+$('botao-tela').addEventListener('contextmenu', abrirMenuTela);
+$('grade').addEventListener('contextmenu', (e) => {
+  const id = e.target.closest('.palco') ? grade.ampliadoId : e.target.closest('.quadro')?.dataset.id;
+  if (id && id === meuId) abrirMenuTela(e);
 });
 
 // ---------- queda da conexao ----------
@@ -768,12 +831,7 @@ const acoesDoAtalho = {
   },
   'alternar-tela': async () => {
     if (telaOcupada) return;
-    telaOcupada = true;
-    try {
-      await (locais.tela ? desligarTela() : compartilharTelaDoAtalho());
-    } finally {
-      telaOcupada = false;
-    }
+    await mexerNaTela(() => (locais.tela ? desligarTela() : compartilharTelaDoAtalho()));
     toc(!!locais.tela);
   },
 };
@@ -831,6 +889,8 @@ function atualizarBotoes() {
   $('botao-microfone').setAttribute('aria-pressed', String(microfoneAberto(locais.microfone)));
   $('botao-camera').setAttribute('aria-pressed', String(!!locais.camera));
   $('botao-tela').setAttribute('aria-pressed', String(!!locais.tela));
+  $('botao-tela').title = locais.tela ? 'Parar de compartilhar (botão direito: trocar de tela)' : 'Compartilhar tela';
+  if (!locais.tela) fecharMenuTela();
 }
 
 function sairDaSala() {
@@ -853,6 +913,7 @@ function sairDaSala() {
   for (const id of [...pessoas.keys()]) removerPessoa(id);
   painelVolume.fechar();
   painelMembros.fechar();
+  painelPerfil.fecharNaSala();
   painelServidor.fechar();
   meuId = null;
   servidorSala = null;
@@ -875,6 +936,8 @@ window.screensquad.aoAtualizacaoPronta(mostrarAtualizacao);
 window.screensquad.versaoPronta().then(mostrarAtualizacao);
 
 // ---------- comeco ----------
+
+fecharNovidades = mostrarNovidades(); // antes de qualquer nome ser salvo aqui
 
 // quem vem da 0.4 confirma o nome uma vez, na tela que diz o que o dono do app recebe
 if (perfil.dados().nome && perfil.confirmado()) irParaInicio();

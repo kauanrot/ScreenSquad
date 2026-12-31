@@ -294,18 +294,18 @@ test('trocar o video do quadro em tela cheia por outro nao sai', () => {
   assert.equal(chamadas.sair, 0);
 });
 
-test('textoSelo mostra apelido e qualidade de quem compartilha a tela', () => {
-  assert.equal(textoSelo('Caio', { tela: true, qualidade: '1080p60' }), 'Caio · 1080p 60');
+test('textoSelo mostra que e ao vivo e a qualidade de quem compartilha a tela', () => {
+  assert.equal(textoSelo({ tela: true, qualidade: '1080p60' }), 'Ao vivo, 1080p 60');
 });
 
 test('textoSelo sem tela ligada e null', () => {
-  assert.equal(textoSelo('Caio', { tela: false, qualidade: '1080p60' }), null);
-  assert.equal(textoSelo('Caio', {}), null);
+  assert.equal(textoSelo({ tela: false, qualidade: '1080p60' }), null);
+  assert.equal(textoSelo({}), null);
 });
 
-test('textoSelo com tela de versao antiga (sem qualidade) mostra so o apelido', () => {
-  assert.equal(textoSelo('Caio', { tela: true }), 'Caio');
-  assert.equal(textoSelo('Caio', { tela: true, qualidade: 'xyz' }), 'Caio');
+test('textoSelo com tela de versao antiga (sem qualidade) mostra so Ao vivo', () => {
+  assert.equal(textoSelo({ tela: true }), 'Ao vivo');
+  assert.equal(textoSelo({ tela: true, qualidade: 'xyz' }), 'Ao vivo');
 });
 
 // --- destaque de quem fala ---
@@ -588,7 +588,7 @@ test('mudarNome troca o nome e o rotulo da tela cheia, sem perder o "(você)"', 
   assert.equal(quadro('b').querySelector('.botao-tela-cheia').getAttribute('aria-label'), 'Tela cheia: Caio #BBBB');
 });
 
-test('ficar grande e voltar anima; trocar a imagem grande e tela cheia sao na hora', () => {
+test('ficar grande e voltar anima; trocar a imagem grande e so um toque; tela cheia e na hora', () => {
   const elemento = document.createElement('main');
   document.body.append(elemento);
   const grade = new Grade(elemento, () => ({}));
@@ -611,7 +611,8 @@ test('ficar grande e voltar anima; trocar a imagem grande e tela cheia sao na ho
     assert.deepEqual(feitas.sort(), ['palco', 'quadro', 'quadro']);
     feitas.length = 0;
     grade.ampliar('a');
-    assert.deepEqual(feitas, []);
+    assert.deepEqual(feitas, ['palco']);
+    feitas.length = 0;
     grade.ampliar(null);
     assert.deepEqual(feitas, ['quadro', 'quadro']);
     feitas.length = 0;
@@ -645,4 +646,19 @@ test('a cor do quadro e da previa escurece nas pontas', () => {
   const css = readFileSync(new URL('../renderer/estilo.css', import.meta.url), 'utf8');
   assert.match(css, /\.quadro, \.previa \{ background-image: var\(--pontas\); \}/);
   assert.match(css, /--pontas: radial-gradient\(/);
+});
+
+test('mudarApelido troca a inicial de quem nao tem foto', () => {
+  const grade = new Grade(document.createElement('main'), () => ({}));
+  grade.adicionar('a', 'Ana', false);
+  grade.mudarApelido('a', 'Zeca');
+  grade.mostrarFoto('a', null);
+  assert.equal(grade.quadros.get('a').quadro.querySelector('.inicial').textContent, 'Z');
+  grade.mudarApelido('ninguem', 'Zeca');
+});
+
+test('sala sem desfoque ao vivo: pesaria em cima do video e do jogo', () => {
+  const css = readFileSync(new URL('../renderer/estilo.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const comDesfoque = [...css.matchAll(/([^{}]+)\{[^{}]*blur\([^{}]*\}/g)].map((m) => m[1].trim());
+  assert.deepEqual(comDesfoque, ['.cartao']); // so as telas de entrada
 });

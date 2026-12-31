@@ -106,7 +106,8 @@ export class Protocolo {
     }
   }
 
-  // Tela inicial: le ("inicio") ou grava ("salvar-perfil") o perfil de quem tem a chave.
+  // Le ("inicio") ou grava ("salvar-perfil") o perfil de quem tem a chave. De dentro da
+  // sala o app grava por uma conexao a parte, e os amigos recebem o servidor atualizado.
   async _perfil(conexao, msg) {
     const ip = conexao.dados?.ip ?? 'desconhecido';
     if (this.limitePerfil.bloqueado(ip)) return this._recusar(conexao, 'muitas_tentativas');
@@ -138,7 +139,12 @@ export class Protocolo {
       if (this.limiteNovos.bloqueado(ip)) return this._recusar(conexao, 'muitas_tentativas');
       this.limiteNovos.registrar(ip);
     }
-    conexao.enviar({ tipo: 'perfil-salvo', perfil: this.cadastro.salvarPerfil(id, { nome, foto, cor }) });
+    const perfil = this.cadastro.salvarPerfil(id, { nome, foto, cor });
+    // quem entrar na sala daqui em diante ja ve o perfil novo
+    for (const c of this._naSala()) {
+      if (c.dados.perfil === id) c.guardar({ ...c.dados, apelido: nome, foto: perfil.foto, cor: perfil.cor });
+    }
+    conexao.enviar({ tipo: 'perfil-salvo', perfil });
     if (pessoaNova) this.aoPessoaNova({ nome });
     this._avisarServidor(this.servidores.de(id), conexao);
   }

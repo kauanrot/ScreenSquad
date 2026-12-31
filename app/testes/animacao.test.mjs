@@ -3,7 +3,7 @@ GlobalRegistrator.register();
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ajeitar, crescerDe, ligarAnimacoes, semMovimento, sumir, sumirNoLugar } from '../renderer/js/animacao.js';
+import { ajeitar, crescerDe, ligarAnimacoes, renovar, semMovimento, sumir, sumirNoLugar, trocarTela, vaiParaFrente } from '../renderer/js/animacao.js';
 
 const passar = (ms) => new Promise((r) => setTimeout(r, ms));
 let feitas;
@@ -109,33 +109,116 @@ test('crescerDe: comeca no lugar e no tamanho do quadro; parado ou escondido nao
   assert.equal(feitas.length, 1);
 });
 
-test('Animacoes: sem escolha segue o Windows; a escolha no app vale mais e fica salva', () => {
-  const nova = (reduzido, salvo = {}) => {
+test('Animacoes: ja vem ligadas; so ficam desligadas para quem desligou no app', () => {
+  const nova = (salvo = {}) => {
     const caixa = document.createElement('input');
     caixa.type = 'checkbox';
-    const consulta = { matches: reduzido, addEventListener: (_, f) => (consulta.mudou = f) };
-    const armazenamento = { getItem: (c) => salvo[c] ?? null, setItem: (c, v) => (salvo[c] = v) };
-    ligarAnimacoes(caixa, { armazenamento, consulta });
-    return { caixa, consulta, salvo };
+    ligarAnimacoes(caixa, { armazenamento: { getItem: (c) => salvo[c] ?? null, setItem: (c, v) => (salvo[c] = v) } });
+    return { caixa, salvo };
   };
-  const { caixa, consulta, salvo } = nova(true);
-  assert.equal(semMovimento(), true);
-  assert.equal(caixa.checked, false);
-  consulta.matches = false;
-  consulta.mudou(); // mudou no Windows com o app aberto
-  assert.equal(semMovimento(), false);
-  consulta.matches = true;
-  caixa.checked = true;
+  const { caixa, salvo } = nova();
+  assert.deepEqual([semMovimento(), caixa.checked], [false, true]);
+  caixa.checked = false;
   caixa.dispatchEvent(new Event('change'));
-  assert.equal(semMovimento(), false);
-  consulta.mudou();
-  assert.equal(semMovimento(), false);
-  nova(true, salvo);
-  assert.equal(semMovimento(), false);
-  nova(false, { animacoes: 'nao' });
   assert.equal(semMovimento(), true);
-  nova(false, { animacoes: 'estranho' });
+  assert.equal(nova(salvo).caixa.checked, false); // continua na proxima vez
+  nova({ animacoes: 'sim' });
   assert.equal(semMovimento(), false);
+});
+
+// ---------- troca de telas ----------
+
+function tela(classe, dentro = '') {
+  const el = novo();
+  el.className = `tela ${classe}`;
+  el.innerHTML = dentro;
+  for (const e of el.querySelectorAll('*')) {
+    e.animate = (quadros, opcoes) => {
+      const a = { el: e, quadros, opcoes, cancelada: false, cancel() { this.cancelada = true; } };
+      feitas.push(a);
+      return a;
+    };
+    Object.defineProperty(e, 'offsetWidth', { get: () => (e.closest('[hidden]') && !e.closest('.saindo') ? 0 : 100) });
+  }
+  document.body.append(el);
+  return el;
+}
+const entrada = () => tela('entrada', '<div class="cartao"><div class="marca"></div><div class="coluna"><h1></h1><p></p></div></div>');
+const sala = () => tela('sala', '<main><div class="quadro"></div><div class="quadro"></div></main><header class="topo"></header><nav class="barra"></nav>');
+const dos = (el) => feitas.filter((a) => a.el === el);
+
+test('trocar de tela: a antiga sai sem receber clique e o "hidden" continua valendo', async () => {
+  const [a, b] = [entrada(), entrada()];
+  a.hidden = true;
+  trocarTela(a, b, { parado: false });
+  assert.deepEqual([a.inert, a.hidden, a.className], [true, true, 'tela entrada saindo so-conteudo']);
+  assert.equal(b.inert, false);
+  assert.equal(dos(b.querySelector('.cartao')).length, 0); // o cartao fica parado
+  assert.equal(dos(a.querySelector('h1'))[0].quadros.translate, '-36px 0px');
+  assert.equal(dos(b.querySelector('h1'))[0].quadros[0].translate, '48px 0px');
+  await passar(700);
+  assert.deepEqual([a.inert, a.className], [false, 'tela entrada']);
+  assert.ok(feitas.every((x) => x.cancelada)); // nada fica preso no estilo
+});
+
+test('cartoes de alturas diferentes: a altura acompanha; iguais ou desligado, nao', () => {
+  const alto = (el, n) => (Object.defineProperty(el.querySelector('.cartao'), 'offsetHeight', { configurable: true, value: n }), el);
+  const alturas = () => feitas.filter((x) => [x.quadros].flat().some((q) => q.height)).map((x) => x.quadros.map((q) => q.height));
+  trocarTela(alto(entrada(), 300), alto(entrada(), 500), { parado: false });
+  assert.deepEqual(alturas(), [['300px', '500px']]);
+  trocarTela(alto(entrada(), 300), alto(entrada(), 300), { parado: false });
+  trocarTela(alto(entrada(), 300), alto(entrada(), 500), { parado: true });
+  assert.equal(alturas().length, 1);
+});
+
+test('voltar anda para o outro lado', () => {
+  const [a, b] = [entrada(), entrada()];
+  trocarTela(a, b, { frente: false, parado: false });
+  assert.equal(dos(a.querySelector('h1'))[0].quadros.translate, '36px 0px');
+  assert.equal(dos(b.querySelector('h1'))[0].quadros[0].translate, '-48px 0px');
+});
+
+test('entrar no servidor: a foto avanca, quadros chegam um depois do outro, com a barra', () => {
+  const [a, b] = [entrada(), sala()];
+  trocarTela(a, b, { parado: false });
+  assert.equal(dos(a)[0].quadros.scale, '1.1');
+  const [q1, q2] = b.querySelectorAll('.quadro');
+  assert.ok(dos(q1)[0].opcoes.delay < dos(q2)[0].opcoes.delay);
+  assert.equal(dos(b.querySelector('.barra')).length, 1);
+  assert.ok(feitas.every((x) => x.opcoes.duration + x.opcoes.delay <= 700));
+});
+
+test('outra troca no meio encerra a primeira; abrir o app e mesma tela', () => {
+  const [a, b, c] = [entrada(), entrada(), sala()];
+  trocarTela(null, a, { parado: false });
+  assert.equal(dos(a.querySelector('.cartao')).length, 1);
+  trocarTela(a, b, { parado: false });
+  const antes = [...feitas];
+  trocarTela(b, c, { parado: false });
+  assert.ok(antes.every((x) => x.cancelada));
+  assert.equal(a.className, 'tela entrada');
+  const n = feitas.length;
+  trocarTela(c, c, { parado: false });
+  assert.equal(feitas.length, n);
+});
+
+test('animacoes desligadas: a troca so esmaece', () => {
+  trocarTela(entrada(), entrada(), { parado: true });
+  trocarTela(entrada(), sala(), { parado: true });
+  for (const { quadros, opcoes } of feitas) {
+    for (const q of [quadros].flat()) assert.deepEqual([q.translate ?? '0px 0px', q.scale ?? '1', opcoes.delay], ['0px 0px', '1', 0]);
+  }
+});
+
+test('vaiParaFrente: do inicio para dentro e frente; voltar nao; a primeira vez segue', () => {
+  assert.deepEqual([vaiParaFrente('inicio', 'criar'), vaiParaFrente('perfil', 'inicio'), vaiParaFrente('perfil', 'inicio', true), vaiParaFrente('criar', 'sala'), vaiParaFrente(null, 'inicio')], [true, false, true, true, true]);
+});
+
+test('renovar: a imagem grande troca de leve; desligado, nada', () => {
+  renovar(novo(), { parado: false });
+  assert.equal(feitas.length, 1);
+  renovar(novo(), { parado: true });
+  assert.equal(feitas.length, 1);
 });
 
 // --- regras do plano para o CSS ---
@@ -148,9 +231,9 @@ test('CSS so anima o que e leve para a placa de video', () => {
   assert.deepEqual(usadas.filter((p) => !leves.includes(p)), []);
 });
 
-test('CSS: nada passa de 280 ms e so o indicador de espera repete', () => {
+test('CSS: nada passa de 420 ms e so o indicador de espera repete', () => {
   const tempos = [...css.matchAll(/transition:([^;]+);/g)].flatMap((m) => [...m[1].matchAll(/(\d+)ms/g)].map((t) => Number(t[1])));
-  assert.ok(Math.max(...tempos) <= 280);
+  assert.ok(Math.max(...tempos) <= 420);
   const repetem = [...css.matchAll(/([^{}]+)\{[^{}]*infinite[^{}]*\}/g)].map((m) => m[1].trim());
   assert.deepEqual([...new Set(repetem)], ['.aviso.esperando::before']);
 });

@@ -36,4 +36,6 @@ Se uma ideia puxar o projeto nessa direcao, ela fica de fora.
 - **v0.4.1** (2026-12-22) — correcoes: conexao com um amigo que falha tenta de novo sozinha (tela preta so entre duas pessoas), microfone e camera nao ficam abertos ao sair, limite de criar/entrar no servidor.
 - **v0.4.2** (2026-12-22) — janela compartilhada nunca manda o som do PC inteiro; som so do programa tambem no Windows 10 (2004 ou mais novo).
 - **v0.5.0** (2026-12-24) — visual novo; perfil com nome, foto e cor; servidor fixo com codigo que nao muda; animacoes; imagem de fundo a escolha; avisos de uso no Discord do dono.
+- **v0.5.1** (2026-12-31) — paineis flutuantes; mais animacoes, ja ligadas; amigos do servidor na tela inicial; trocar a tela compartilhada sem parar (botao direito); editar o perfil dentro da chamada; quadro de novidades depois de atualizar.
+- **A fazer (visto em 2026-12-31)** — PC de alguns amigos trava (sem alt-tab nem clique) com o app aberto: suspeita na prioridade maxima da placa de video (`app/prioridade.js`); tela inteira em 1440p captura 49 dos 60 fps; selo mostrar os quadros reais.
 - **Depois** — icone na bandeja; resolver o eco do som do PC no Windows 10; TURN (a Cloudflare pede cartao cadastrado).

@@ -80,7 +80,7 @@ test('criar e usar o codigo: os dois veem o servidor e os membros, sem o codigo 
   const m = mundo();
   const { a, b, s } = await comServidor(m);
   assert.deepEqual(Object.keys(s).sort(), ['codigo', 'cor', 'dono', 'id', 'membros', 'nome']);
-  assert.deepEqual(s.membros, [{ perfil: a.perfil, nome: 'Ana', foto: 1, dentro: false }]);
+  assert.deepEqual(s.membros, [{ perfil: a.perfil, nome: 'Ana', foto: 1, cor: null, dentro: false }]);
   assert.equal(b.ultima('servidor').pedido, 'usar-codigo');
   assert.deepEqual(a.ultima('servidor').servidor, b.ultima('servidor').servidor);
   assert.equal(a.ultima('servidor').servidor.membros.length, 2);
@@ -305,4 +305,29 @@ test('sessao de 6 letras (app 0.4) funciona ao lado, sem misturar', async () => 
   assert.equal(w.ultima().participantes.length, 1);
   assert.equal(sa.quantas('chegou'), 0);
   assert.equal(w.ultima().servidor, undefined);
+});
+
+test('mudar o perfil dentro da sala avisa todos, sem ninguem sair', async () => {
+  const m = mundo();
+  const { a, s } = await comServidor(m);
+  const [ana, bia] = [await m.entrar('a', s.id), await m.entrar('b', s.id)];
+  const saidas = bia.quantas('saiu');
+  // outra conexao, como o app faz
+  await m.conectar().mandar({ tipo: 'salvar-perfil', identidade: chave('a'), nome: 'Ana Nova', foto: null, cor: '#E01B24' });
+  for (const c of [ana, bia]) {
+    const eu = c.ultima('servidor').servidor.membros.find((x) => x.perfil === a.perfil);
+    assert.deepEqual(eu, { perfil: a.perfil, nome: 'Ana Nova', foto: 0, cor: '#E01B24', dentro: true });
+  }
+  assert.equal(bia.quantas('saiu'), saidas);
+  assert.equal(ana.fechada, false);
+});
+
+test('quem entra depois da mudanca ja recebe o perfil novo', async () => {
+  const m = mundo();
+  const { a, s } = await comServidor(m);
+  await m.entrar('a', s.id);
+  await m.conectar().mandar({ tipo: 'salvar-perfil', identidade: chave('a'), nome: 'Ana Nova', foto: null, cor: '#E01B24' });
+  const bia = await m.entrar('b', s.id);
+  const [p] = bia.ultima('entrou').participantes;
+  assert.deepEqual([p.apelido, p.foto, p.cor, p.perfil], ['Ana Nova', 0, '#E01B24', a.perfil]);
 });

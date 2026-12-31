@@ -21,7 +21,7 @@ export class Convite {
       ajeitar([...grade.querySelectorAll('.quadro')], () => grade.classList.toggle('convidando', visivel));
     }
     if (!visivel) return;
-    mostrarAvatar(this.$('avatar-convite'), eu.nome, eu.foto);
+    mostrarAvatar(this.$('avatar-convite'), eu.nome, eu.foto, eu.cor);
     this.$('titulo-convite').textContent = recem ? 'Servidor criado. Chame seus amigos.' : 'Chame seus amigos.';
     this.$('codigo-convite').textContent = servidor.codigo;
   }

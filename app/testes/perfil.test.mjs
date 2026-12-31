@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarPerfil, criarConversa, nomesNaSala, criarFotosDosAmigos } from '../renderer/js/perfil.js';
+import { criarPerfil, criarConversa, nomesNaSala, criarFotosDosAmigos, perfilDeAgora } from '../renderer/js/perfil.js';
 import { esperar } from './falsos.mjs';
 
 const armazenamento = (inicial = {}) => {
@@ -256,4 +256,25 @@ test('cor: vai para o servidor, e a de outro PC chega aqui', async () => {
   assert.equal(perfil.dados().cor, '#A14B4B');
   await perfil.salvar({ nome: 'Ana', foto: null, cor: null });
   assert.equal(guarda.getItem('cor'), null);
+});
+
+test('pendente: ate o servidor confirmar', async () => {
+  const { perfil } = novo({ salvo: { apelido: 'Ana', perfilConfirmado: '1' } });
+  await perfil.carregar();
+  const envio = perfil.salvar({ nome: 'Bia', foto: null, cor: null });
+  assert.equal(perfil.pendente(), true);
+  await envio;
+  assert.equal(perfil.pendente(), false);
+});
+
+test('perfilDeAgora: o meu vem do PC, o do amigo do servidor', () => {
+  const eu = { nome: 'Eu', foto: 'x', cor: '#000000' };
+  const membros = [{ perfil: 'b', nome: 'Bia', foto: 2, cor: '#FFFFFF' }, { perfil: 'c', nome: 'Caio', foto: 0 }];
+  const de = (pessoa, foto = 'f') => perfilDeAgora(pessoa, membros, eu, () => foto);
+  assert.equal(de({ local: true, perfil: 'a' }), eu);
+  assert.deepEqual(de({ perfil: 'b' }), { nome: 'Bia', cor: '#FFFFFF', foto: 'f' });
+  assert.equal(de({ perfil: 'b' }, null).foto, undefined); // ainda vindo: fica a de antes
+  assert.deepEqual(de({ perfil: 'c' }), { nome: 'Caio', cor: undefined, foto: null }); // servidor antigo
+  assert.equal(de({ perfil: 'saiu' }), null);
+  assert.equal(de({ perfil: null }), null);
 });

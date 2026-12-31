@@ -56,7 +56,7 @@ function criarJanela() {
     height: 800,
     minWidth: 800,
     minHeight: 560,
-    backgroundColor: '#1a1b1d',
+    backgroundColor: '#0b0b0c',
     title: perfil ? `ScreenSquad (perfil ${perfil})` : 'ScreenSquad',
     autoHideMenuBar: true,
     webPreferences: {

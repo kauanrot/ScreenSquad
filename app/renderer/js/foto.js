@@ -33,7 +33,7 @@ const bytesDe = (base64) => Math.floor((base64.replace(/=+$/, '').length * 3) / 
 // medir(largura, altura): { x, y, l, a } do original e { largura, altura } do resultado
 async function reduzir(
   arquivo,
-  { medir, qualidades, maximo },
+  { medir, qualidades, maximo, filtro = null },
   { abrir = (a) => createImageBitmap(a), criarTela = () => document.createElement('canvas') } = {},
 ) {
   let imagem = null;
@@ -49,6 +49,7 @@ async function reduzir(
     desenho.imageSmoothingQuality = 'high';
     desenho.fillStyle = FUNDO;
     desenho.fillRect(0, 0, largura, altura);
+    if (filtro) desenho.filter = filtro;
     desenho.drawImage(imagem, x, y, l, a, 0, 0, largura, altura);
     for (const qualidade of qualidades) {
       const foto = tela.toDataURL('image/jpeg', qualidade).slice(COMECO.length);
@@ -68,6 +69,13 @@ export function prepararFoto(arquivo, externos) {
     return { x, y, l: lado, a: lado, largura: LADO, altura: LADO };
   };
   return reduzir(arquivo, { medir, qualidades: [0.9, 0.75, 0.5], maximo: FOTO_MAXIMA }, externos);
+}
+
+// A imagem de fundo ja desfocada, bem pequena, para ficar atras da sala. Pronta de
+// uma vez: desfocar pelo CSS custaria placa de video a cada quadro de um jogo.
+export function desfocarFundo(arquivo, externos) {
+  const medir = (largura, altura) => ({ x: 0, y: 0, l: largura, a: altura, largura: 160, altura: 90 });
+  return reduzir(arquivo, { medir, qualidades: [0.8], maximo: FOTO_MAXIMA, filtro: 'blur(5px)' }, externos);
 }
 
 export function prepararFundo(arquivo, externos) {

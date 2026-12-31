@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recorteQuadrado, caberNoFundo, prepararFoto, prepararFundo, enderecoDaFoto, LADO, FOTO_MAXIMA, FUNDO_MAXIMO, ARQUIVO_MAXIMO } from '../renderer/js/foto.js';
+import { recorteQuadrado, caberNoFundo, prepararFoto, prepararFundo, desfocarFundo, enderecoDaFoto, LADO, FOTO_MAXIMA, FUNDO_MAXIMO, ARQUIVO_MAXIMO } from '../renderer/js/foto.js';
 
 const jpeg = (bytes) => {
   const b = Buffer.alloc(bytes, 1);
@@ -18,7 +18,13 @@ function falsos({ largura = 4000, altura = 3000, tamanhoPor = () => 900, abrirFa
       return { width: largura, height: altura, close: () => (registro.fechada = true) };
     },
     criarTela: () => ({
-      getContext: () => ({ fillRect() {}, drawImage: (...a) => registro.desenhos.push(a.slice(1)) }),
+      getContext: () => ({
+        fillRect() {},
+        drawImage(...a) {
+          registro.filtro = this.filter;
+          registro.desenhos.push(a.slice(1));
+        },
+      }),
       toDataURL: (tipo, q) => {
         registro.qualidades.push(q);
         return `data:${tipo};base64,${jpeg(tamanhoPor(q))}`;
@@ -73,4 +79,13 @@ test('prepararFundo guarda a imagem inteira e baixa a qualidade ate caber', asyn
   assert.deepEqual(f.registro.desenhos, [[0, 0, 5120, 2880, 0, 0, 2560, 1440]]);
   await assert.rejects(prepararFundo(arquivo(), falsos({ abrirFalha: true })), { message: 'foto_invalida' });
   await assert.rejects(prepararFundo(arquivo(), falsos({ largura: 0 })), { message: 'foto_invalida' });
+});
+
+test('desfocarFundo devolve a imagem pequena e desfocada; a foto do perfil nao leva filtro', async () => {
+  const f = falsos({ largura: 2560, altura: 1440 });
+  assert.equal(await desfocarFundo(arquivo(), f), jpeg(900));
+  assert.deepEqual(f.registro.desenhos, [[0, 0, 2560, 1440, 0, 0, 160, 90]]);
+  assert.match(f.registro.filtro, /blur/);
+  await prepararFoto(arquivo(), f);
+  assert.equal(f.registro.filtro, undefined);
 });

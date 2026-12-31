@@ -112,7 +112,7 @@ export function abrirPainelAtalhos({ atalhos: iniciais, telas, telaPadrao }) {
     function fechar() {
       document.removeEventListener('keydown', aoTeclar, true);
       document.removeEventListener('mousedown', aoClicar, true);
-      sumir(fundo);
+      sumir(fundo, undefined, { encolher: fundo.firstElementChild });
       resolver({ atalhos, telaPadrao: tela });
     }
 
